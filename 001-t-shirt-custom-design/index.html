@@ -1,0 +1,1748 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Threadly — Design your own tee</title>
+<meta name="description" content="Threadly is a community-driven marketplace for custom-designed t-shirts. Upload your art, place it on a realistic shirt, and publish it.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Bebas+Neue&family=Pacifico&family=Permanent+Marker&family=Playfair+Display:wght@700&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+<style>
+:root{
+  --bg:#f5f6fa; --surface:#ffffff; --surface-2:#f0f1f6; --text:#15161c; --muted:#666b7d; --border:#e3e5ee;
+  --accent:#5b47ff; --accent-soft:#eeebff; --on-accent:#fff;
+  --stage-a:#ffffff; --stage-b:#e6e8f0;
+  --shadow-sm:0 1px 2px rgba(18,20,40,.06);
+  --shadow:0 2px 6px rgba(18,20,40,.05),0 12px 32px rgba(18,20,40,.08);
+  --radius:18px;
+  color-scheme:light;
+}
+[data-theme="dark"]{
+  --bg:#0e0f14; --surface:#171922; --surface-2:#1f2230; --text:#eceef5; --muted:#9a9fb3; --border:#2a2d3b;
+  --accent:#8c7bff; --accent-soft:#272246;
+  --stage-a:#2a2e3d; --stage-b:#14161e;
+  --shadow:0 2px 6px rgba(0,0,0,.3),0 12px 32px rgba(0,0,0,.35);
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font:15px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--text);transition:background-color .3s,color .3s;-webkit-font-smoothing:antialiased}
+img,svg{display:block;max-width:100%}
+button,input,select{font:inherit;color:inherit}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{width:min(1240px,100% - 32px);margin-inline:auto}
+.skip{position:absolute;left:-999px;top:8px;background:var(--accent);color:#fff;padding:8px 12px;border-radius:8px;z-index:100}
+.skip:focus{left:8px}
+[hidden]{display:none!important}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ---------- header ---------- */
+.site-header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:saturate(1.4) blur(12px);-webkit-backdrop-filter:saturate(1.4) blur(12px);border-bottom:1px solid var(--border)}
+.header-inner{display:flex;align-items:center;gap:20px;height:64px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px;text-decoration:none;letter-spacing:-.02em}
+.logo-mark{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:linear-gradient(135deg,var(--accent),#ff5fa2);color:#fff;font-size:17px}
+.site-nav{display:flex;gap:4px}
+.site-nav a{padding:8px 12px;border-radius:999px;text-decoration:none;color:var(--muted);font-weight:500}
+.site-nav a:hover,.site-nav a[aria-current]{color:var(--text);background:var(--surface-2)}
+.header-actions{margin-left:auto;display:flex;gap:8px;align-items:center}
+
+/* ---------- buttons ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--border);background:var(--surface);font-weight:600;cursor:pointer;transition:background .2s,border-color .2s,transform .1s,box-shadow .2s,filter .2s;white-space:nowrap;text-decoration:none}
+.btn:hover{border-color:color-mix(in srgb,var(--text) 25%,var(--border))}
+.btn:active{transform:translateY(1px)}
+.btn-primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);box-shadow:0 6px 18px color-mix(in srgb,var(--accent) 32%,transparent)}
+.btn-primary:hover{border-color:var(--accent);filter:brightness(1.07)}
+.btn-ghost{background:transparent}
+.btn-sm{height:34px;padding:0 12px;font-size:13px}
+.icon-btn{width:40px;height:40px;border-radius:999px;border:1px solid var(--border);background:var(--surface);cursor:pointer;display:grid;place-items:center;font-size:17px}
+label.btn:focus-within,.dropzone:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+
+/* ---------- hero / designer ---------- */
+.hero{padding:26px 0 40px}
+.hero-head{margin-bottom:18px}
+.hero h1{font-size:clamp(26px,3.4vw,40px);line-height:1.1;letter-spacing:-.03em;margin:0}
+.hero-head p{margin:6px 0 0;color:var(--muted);max-width:620px}
+.designer{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(320px,1fr);gap:20px;align-items:start}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);transition:background-color .3s,border-color .3s}
+.viewport{position:sticky;top:80px;overflow:hidden}
+.stage{position:relative;height:min(76vh,720px);min-height:420px;background:radial-gradient(120% 90% at 50% 30%,var(--stage-a),var(--stage-b))}
+.view{position:absolute;inset:0;transition:opacity .45s ease,transform .45s ease}
+.view.is-hidden{opacity:0;transform:scale(.97);pointer-events:none}
+#shirtSvg{width:100%;height:100%;padding:64px 24px 44px;touch-action:none;overflow:visible}
+#shirtSvg:focus-visible{outline:none}
+#view3d canvas{width:100%!important;height:100%!important;display:block;touch-action:none;cursor:grab}
+#view3d canvas:active{cursor:grabbing}
+.stage-bar{position:absolute;top:14px;left:14px;right:14px;display:flex;justify-content:space-between;gap:8px;z-index:3;pointer-events:none}
+.stage-bar>*{pointer-events:auto}
+.stage-hint{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);font-size:12px;color:var(--muted);background:color-mix(in srgb,var(--surface) 80%,transparent);padding:6px 12px;border-radius:999px;border:1px solid var(--border);white-space:nowrap;max-width:calc(100% - 24px);overflow:hidden;text-overflow:ellipsis;z-index:3}
+.notice{position:absolute;top:64px;left:50%;transform:translateX(-50%);background:#fff4e5;color:#7a4b00;border:1px solid #ffd59e;padding:8px 14px;border-radius:12px;font-size:13px;z-index:4;width:max-content;max-width:calc(100% - 32px)}
+.loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-weight:600;z-index:2}
+.loading[hidden],.notice[hidden]{display:none}
+
+/* ---------- segmented controls ---------- */
+.seg{display:inline-flex;padding:3px;border-radius:999px;background:var(--surface-2);border:1px solid var(--border)}
+.stage .seg{background:color-mix(in srgb,var(--surface) 85%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.seg button{border:0;background:transparent;height:32px;padding:0 14px;border-radius:999px;font-weight:600;font-size:13px;color:var(--muted);cursor:pointer;transition:background .2s,color .2s}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--text);box-shadow:var(--shadow-sm)}
+[data-theme="dark"] .seg button[aria-pressed="true"]{background:var(--accent);color:#fff}
+.seg.full{display:flex}
+.seg.full button{flex:1}
+
+/* ---------- control panel ---------- */
+.panel{padding:4px 18px 18px}
+.panel section{padding:16px 0;border-bottom:1px solid var(--border)}
+.panel section:last-child{border-bottom:0}
+.panel h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 10px;font-weight:700}
+.panel h2 .muted{text-transform:none;letter-spacing:0;font-weight:500}
+.dropzone{display:flex;flex-direction:column;align-items:center;gap:4px;padding:18px;border:1.5px dashed var(--border);border-radius:14px;text-align:center;cursor:pointer;background:var(--surface-2);transition:border-color .2s,background .2s}
+.dropzone:hover,.dropzone.is-over{border-color:var(--accent);background:var(--accent-soft)}
+.dropzone svg{color:var(--accent)}
+.dropzone strong{font-size:14px}
+.dropzone span{font-size:12px;color:var(--muted)}
+.swatches{display:flex;flex-wrap:wrap;gap:9px;align-items:center}
+.swatch{width:32px;height:32px;border-radius:50%;border:1px solid rgba(0,0,0,.15);cursor:pointer;background:var(--c);box-shadow:inset 0 -3px 6px rgba(0,0,0,.12);transition:transform .15s}
+.swatch:hover{transform:scale(1.08)}
+[data-theme="dark"] .swatch{border-color:rgba(255,255,255,.28)}
+.swatch[aria-pressed="true"]{outline:2px solid var(--accent);outline-offset:2px}
+.color-custom{position:relative;width:32px;height:32px;border-radius:50%;overflow:hidden;background:conic-gradient(#f44,#fd3,#4e4,#3dd,#45f,#e3e,#f44);border:1px solid var(--border);cursor:pointer}
+.color-custom:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.color-custom input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;border:0;padding:0}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.presets{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.range{display:grid;grid-template-columns:72px 1fr 52px;gap:10px;align-items:center;margin:6px 0;font-size:13px}
+.range output{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+input[type="range"]{width:100%;accent-color:var(--accent)}
+input:disabled{opacity:.45}
+.field{display:flex;flex-direction:column;gap:4px;font-size:13px;margin-bottom:8px}
+.field>span{color:var(--muted)}
+.input{height:38px;border-radius:10px;border:1px solid var(--border);background:var(--surface);padding:0 12px;width:100%}
+.input:focus{outline:2px solid var(--accent);outline-offset:0;border-color:transparent}
+input[type="color"].input{padding:3px;width:52px;cursor:pointer}
+.grid-2{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end}
+.check{display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer}
+.check input{accent-color:var(--accent);width:16px;height:16px}
+.layers{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.layers li{display:flex;align-items:center;gap:8px;padding:5px 6px 5px 8px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2);transition:border-color .2s,background .2s}
+.layers li.is-selected{border-color:var(--accent);background:var(--accent-soft)}
+.layers .thumb{width:30px;height:30px;border-radius:6px;object-fit:contain;background:repeating-conic-gradient(#8881 0 25%,transparent 0 50%) 0 0/8px 8px;flex:none}
+.layers .name{flex:1;min-width:0;text-align:left;border:0;background:none;cursor:pointer;font-weight:500;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:4px 0}
+.badge{font-size:11px;padding:2px 8px;border-radius:999px;background:var(--surface);border:1px solid var(--border);color:var(--muted)}
+.layers .del{border:0;background:none;cursor:pointer;color:var(--muted);font-size:18px;line-height:1;width:28px;height:28px;border-radius:8px;flex:none}
+.layers .del:hover{background:var(--surface);color:#e5484d}
+.empty{font-size:13px;color:var(--muted);margin:0}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}
+.actions .btn-primary{grid-column:1/-1}
+.price{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px}
+.price strong{font-size:26px;letter-spacing:-.02em}
+.earn{font-size:13px;color:var(--muted);margin:2px 0 12px}
+.earn b{color:#16a34a}
+.muted{color:var(--muted);font-size:12px}
+.hint{margin:6px 0 0}
+
+/* ---------- gallery ---------- */
+.section-head{display:flex;justify-content:space-between;align-items:end;gap:12px;margin:16px 0 16px;flex-wrap:wrap}
+.section-head h2{margin:0;font-size:28px;letter-spacing:-.02em}
+.section-head p{margin:4px 0 0;color:var(--muted)}
+.gallery-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+.design-card{overflow:hidden;display:flex;flex-direction:column;transition:transform .2s,box-shadow .2s,background-color .3s}
+.design-card:hover{transform:translateY(-3px)}
+.design-card.is-new{animation:pop .6s ease}
+@keyframes pop{from{opacity:0;transform:scale(.92)}}
+.card-thumb{aspect-ratio:1;background:radial-gradient(100% 80% at 50% 30%,var(--stage-a),var(--stage-b));display:grid;place-items:center;padding:14px}
+.card-thumb svg{width:84%;height:auto;filter:drop-shadow(0 8px 12px rgba(0,0,0,.14))}
+.card-body{padding:12px 14px 14px;display:flex;flex-direction:column;gap:8px}
+.card-title{font-weight:700;margin:0;font-size:15px}
+.card-meta{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted)}
+.card-price{font-weight:700;color:var(--text)}
+.card-actions{display:flex;gap:8px}
+.card-actions .btn{flex:1}
+.like{height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--border);background:var(--surface);cursor:pointer;font-size:13px;display:inline-flex;gap:6px;align-items:center;transition:background .2s,color .2s}
+.like[aria-pressed="true"]{color:#e5484d;border-color:#f5b5b7;background:#fff0f0}
+[data-theme="dark"] .like[aria-pressed="true"]{background:#3a1d22;border-color:#6b2a30}
+
+/* ---------- sell + footer ---------- */
+.sell{padding:48px 0 24px}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.step{padding:20px}
+.step b{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:var(--accent-soft);color:var(--accent);margin-bottom:10px}
+.step h3{margin:0 0 4px;font-size:16px}
+.step p{margin:0;color:var(--muted);font-size:14px}
+.site-footer{border-top:1px solid var(--border);padding:28px 0;margin-top:32px;color:var(--muted);font-size:14px}
+.footer-inner{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.footer-links{display:flex;gap:16px;flex-wrap:wrap}
+.footer-links a{text-decoration:none}
+.footer-links a:hover{color:var(--text)}
+
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:var(--text);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:600;font-size:14px;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;z-index:50;box-shadow:var(--shadow);max-width:calc(100% - 32px)}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* ---------- SVG editor chrome (UI only; stripped from PNG exports) ---------- */
+#printOutline{opacity:0;transition:opacity .2s;stroke:var(--accent)}
+#printOutline.show,#shirtSvg:focus-visible #printOutline{opacity:1}
+.h-box{fill:transparent;stroke:var(--accent);stroke-width:1.5;stroke-dasharray:5 4;cursor:move}
+.h-line{stroke:var(--accent);stroke-width:1.5}
+.h-handle .h-dot{fill:#fff;stroke:var(--accent);stroke-width:2}
+.h-hit{fill:transparent}
+.h-scale{cursor:nwse-resize}
+.h-rotate{cursor:grab}
+.layer{cursor:pointer}
+.shirt-fill{transition:fill .45s ease}
+.shirt-stroke{transition:stroke .45s ease}
+
+@media (max-width:960px){
+  .designer{grid-template-columns:1fr}
+  .viewport{position:relative;top:0}
+  .stage{height:min(72vh,580px);min-height:380px}
+  .steps{grid-template-columns:1fr}
+}
+@media (max-width:640px){
+  .header-inner{gap:10px}
+  .site-nav a{padding:6px 8px;font-size:14px}
+  .logo span:last-child{display:none}
+  #signIn{height:34px;padding:0 12px;font-size:13px}
+}
+@media (max-width:520px){
+  .stage{height:auto;aspect-ratio:5/6;min-height:0}
+  #shirtSvg{padding:58px 6px 24px}
+  .stage-hint{display:none}
+  .range{grid-template-columns:62px 1fr 46px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#designer">Skip to the designer</a>
+
+<!-- Shared defs for gallery thumbnails -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="miniShade" gradientUnits="userSpaceOnUse" x1="104" y1="0" x2="396" y2="0">
+      <stop offset="0" stop-color="#000" stop-opacity=".24"/><stop offset=".18" stop-color="#000" stop-opacity=".05"/>
+      <stop offset=".5" stop-color="#000" stop-opacity="0"/><stop offset=".82" stop-color="#000" stop-opacity=".05"/>
+      <stop offset="1" stop-color="#000" stop-opacity=".24"/>
+    </linearGradient>
+  </defs>
+</svg>
+
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="logo" href="#" aria-label="Threadly home"><span class="logo-mark" aria-hidden="true">T</span><span>Threadly</span></a>
+    <nav class="site-nav" aria-label="Main">
+      <a href="#gallery">Explore</a>
+      <a href="#designer" aria-current="page">Create</a>
+      <a href="#sell">Sell</a>
+    </nav>
+    <div class="header-actions">
+      <button class="icon-btn" id="themeToggle" type="button" aria-label="Switch to dark mode" title="Toggle dark mode">☾</button>
+      <button class="btn" id="signIn" type="button">Sign in</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="hero wrap" id="designer" aria-labelledby="designerTitle">
+    <div class="hero-head">
+      <h1 id="designerTitle">Design a tee. Sell it to the world.</h1>
+      <p>Upload your art, place it on a real-looking shirt, and publish it to the Threadly community. Your files never leave your device.</p>
+    </div>
+
+    <div class="designer">
+      <!-- ================= Shirt viewport ================= -->
+      <div class="viewport card">
+        <div class="stage" id="stage">
+          <div class="view" id="view2d">
+            <svg id="shirtSvg" viewBox="0 0 500 560" xmlns="http://www.w3.org/2000/svg" tabindex="0" role="img" aria-labelledby="svgTitle svgDesc">
+              <title id="svgTitle">T-shirt mockup</title>
+              <desc id="svgDesc">Your design printed on the shirt. Drag a design to move it, use the corner handles to scale and the top handle to rotate. With the mockup focused, arrow keys move the selected layer, plus and minus scale it, and the square bracket keys rotate it.</desc>
+              <defs>
+                <path id="shirtPath" d=""/>
+                <clipPath id="shirtClip"><use href="#shirtPath"/></clipPath>
+                <clipPath id="printClip"><rect x="150" y="110" width="200" height="290" rx="8"/></clipPath>
+
+                <!-- Fabric shading: black with low alpha, composited with multiply -->
+                <linearGradient id="gSides" gradientUnits="userSpaceOnUse" x1="104" y1="0" x2="396" y2="0">
+                  <stop offset="0" stop-color="#000" stop-opacity=".26"/><stop offset=".16" stop-color="#000" stop-opacity=".07"/>
+                  <stop offset=".5" stop-color="#000" stop-opacity="0"/><stop offset=".84" stop-color="#000" stop-opacity=".07"/>
+                  <stop offset="1" stop-color="#000" stop-opacity=".26"/>
+                </linearGradient>
+                <linearGradient id="gVert" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".14"/>
+                </linearGradient>
+                <radialGradient id="gNeck" cx=".5" cy=".15" r=".75">
+                  <stop offset="0" stop-color="#000" stop-opacity=".55"/><stop offset="1" stop-color="#000" stop-opacity=".22"/>
+                </radialGradient>
+                <radialGradient id="gHi">
+                  <stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+                </radialGradient>
+                <filter id="soft8" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="8"/></filter>
+                <filter id="soft4" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="4"/></filter>
+
+                <!-- Cotton texture: fractal noise turned into a faint dark (multiply) and light (screen) speckle -->
+                <filter id="fabricNoise" filterUnits="userSpaceOnUse" x="0" y="0" width="500" height="560">
+                  <feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="3" seed="2" stitchTiles="stitch"/>
+                  <feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  .2 0 0 0 -.055"/>
+                </filter>
+                <filter id="fabricLight" filterUnits="userSpaceOnUse" x="0" y="0" width="500" height="560">
+                  <feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="2" seed="9" stitchTiles="stitch"/>
+                  <feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  .3 0 0 0 -.1"/>
+                </filter>
+
+                <!--
+                  Print filter. The noise is generated in shirt space (userSpaceOnUse), so the "folds"
+                  stay fixed on the fabric while the design moves across them, like real ink would.
+                  1. Low-frequency turbulence drives feDisplacementMap: the art bends slightly with the folds.
+                  2. High-frequency turbulence becomes an alpha mask: ink is a little thinner where the weave
+                     shows through, so the design reads as printed instead of a flat sticker.
+                -->
+                <filter id="printWarp" filterUnits="userSpaceOnUse" x="0" y="0" width="500" height="560" color-interpolation-filters="sRGB">
+                  <feTurbulence type="fractalNoise" baseFrequency=".008 .018" numOctaves="2" seed="7" result="folds"/>
+                  <feDisplacementMap in="SourceGraphic" in2="folds" scale="7" xChannelSelector="R" yChannelSelector="G" result="warped"/>
+                  <feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="1" seed="3" result="weave"/>
+                  <feColorMatrix in="weave" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -.45 0 0 0 1.25" result="weaveMask"/>
+                  <feComposite in="warped" in2="weaveMask" operator="in"/>
+                </filter>
+                <!-- Vintage: same warp, plus speckled ink loss, desaturation and lifted blacks (lower contrast) -->
+                <filter id="printVintage" filterUnits="userSpaceOnUse" x="0" y="0" width="500" height="560" color-interpolation-filters="sRGB">
+                  <feTurbulence type="fractalNoise" baseFrequency=".008 .018" numOctaves="2" seed="7" result="folds"/>
+                  <feDisplacementMap in="SourceGraphic" in2="folds" scale="7" xChannelSelector="R" yChannelSelector="G" result="warped"/>
+                  <feTurbulence type="fractalNoise" baseFrequency=".55" numOctaves="2" seed="11" result="speck"/>
+                  <feColorMatrix in="speck" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -4 0 0 0 3.4" result="speckMask"/>
+                  <feComposite in="warped" in2="speckMask" operator="in" result="worn"/>
+                  <feColorMatrix in="worn" type="saturate" values=".6" result="desat"/>
+                  <feComponentTransfer in="desat">
+                    <feFuncR type="linear" slope=".78" intercept=".12"/>
+                    <feFuncG type="linear" slope=".78" intercept=".12"/>
+                    <feFuncB type="linear" slope=".78" intercept=".12"/>
+                    <feFuncA type="linear" slope=".85"/>
+                  </feComponentTransfer>
+                </filter>
+              </defs>
+
+              <!-- ground shadow -->
+              <ellipse cx="250" cy="538" rx="175" ry="10" fill="#000" opacity=".18" filter="url(#soft8)"/>
+
+              <!-- front view: the inside of the back collar, seen through the neck opening -->
+              <g class="only-front" aria-hidden="true">
+                <path class="shirt-fill" d="M180,36 C212,20 288,20 320,36 C295,78 205,78 180,36Z"/>
+                <path d="M180,36 C212,20 288,20 320,36 C295,78 205,78 180,36Z" fill="url(#gNeck)"/>
+                <path class="shirt-stroke" d="M180,36 C212,20 288,20 320,36" fill="none" stroke-width="9" stroke-linecap="round"/>
+                <path d="M180,36 C212,20 288,20 320,36" fill="none" stroke="#000" stroke-opacity=".12" stroke-width="9" stroke-linecap="round"/>
+              </g>
+
+              <g clip-path="url(#shirtClip)">
+                <rect class="shirt-fill" width="500" height="560"/>
+                <rect width="500" height="560" filter="url(#fabricNoise)" style="mix-blend-mode:multiply"/>
+                <rect width="500" height="560" filter="url(#fabricLight)" style="mix-blend-mode:screen" opacity=".6"/>
+
+                <!-- user print layers (blend mode set in JS: multiply on light shirts) -->
+                <g id="printGroup" clip-path="url(#printClip)"><g id="printLayers" filter="url(#printWarp)"></g></g>
+
+                <!-- Shading sits ABOVE the print, so folds darken the ink exactly like the fabric -->
+                <g style="mix-blend-mode:multiply" aria-hidden="true">
+                  <rect width="500" height="560" fill="url(#gSides)"/>
+                  <rect width="500" height="560" fill="url(#gVert)"/>
+                  <g fill="none" stroke="#000" stroke-linecap="round" filter="url(#soft8)">
+                    <path d="M112,172 C150,205 172,240 186,300" stroke-opacity=".2" stroke-width="16"/>
+                    <path d="M388,172 C350,205 328,240 314,300" stroke-opacity=".2" stroke-width="16"/>
+                    <path d="M128,330 C170,350 200,345 232,372" stroke-opacity=".07" stroke-width="12"/>
+                    <path d="M372,300 C330,330 300,330 272,360" stroke-opacity=".06" stroke-width="12"/>
+                    <path d="M150,470 C210,455 260,490 330,468" stroke-opacity=".08" stroke-width="12"/>
+                    <path d="M40,168 C68,140 92,110 112,74" stroke-opacity=".12" stroke-width="12"/>
+                    <path d="M460,168 C432,140 408,110 388,74" stroke-opacity=".12" stroke-width="12"/>
+                    <path class="only-front" d="M186,46 C210,90 290,90 314,46" stroke-opacity=".3" stroke-width="14"/>
+                    <path class="only-back" d="M186,42 C214,60 286,60 314,42" stroke-opacity=".2" stroke-width="12"/>
+                  </g>
+                </g>
+                <g style="mix-blend-mode:screen" aria-hidden="true">
+                  <ellipse cx="240" cy="215" rx="95" ry="140" fill="url(#gHi)" opacity=".35"/>
+                  <ellipse cx="72" cy="112" rx="22" ry="50" transform="rotate(38 72 112)" fill="url(#gHi)" opacity=".22"/>
+                  <ellipse cx="428" cy="112" rx="22" ry="50" transform="rotate(-38 428 112)" fill="url(#gHi)" opacity=".22"/>
+                </g>
+
+                <!-- seams + stitching -->
+                <g fill="none" aria-hidden="true">
+                  <path d="M136,50 C122,95 114,135 110,165 M364,50 C378,95 386,135 390,165" stroke="#000" stroke-opacity=".22" stroke-width="1.6"/>
+                  <path d="M138,50 C124,95 116,135 112,165 M362,50 C376,95 384,135 388,165" stroke="#fff" stroke-opacity=".09" stroke-width="1"/>
+                  <path d="M30,152 L84,191 M470,152 L416,191 M106,507 C170,520 330,520 394,507" stroke="#000" stroke-opacity=".28" stroke-width="1.3" stroke-dasharray="4 3"/>
+                  <path d="M30,154 L84,193 M470,154 L416,193 M106,509 C170,522 330,522 394,509" stroke="#fff" stroke-opacity=".08" stroke-width="1" stroke-dasharray="4 3"/>
+                </g>
+              </g>
+
+              <!-- front collar rib -->
+              <g class="only-front" fill="none" stroke-linecap="round" aria-hidden="true">
+                <path class="shirt-stroke" d="M181,37 C206,79 294,79 319,37" stroke-width="12"/>
+                <path d="M181,37 C206,79 294,79 319,37" stroke="#000" stroke-opacity=".1" stroke-width="12"/>
+                <path d="M185,45 C209,87 291,87 315,45" stroke="#000" stroke-opacity=".25" stroke-width="1.2" stroke-dasharray="4 3"/>
+              </g>
+              <!-- back view: higher neckline and its rib -->
+              <g class="only-back" fill="none" stroke-linecap="round" aria-hidden="true" style="display:none">
+                <path class="shirt-fill" d="M180,36 C205,78 295,78 320,36 C292,52 208,52 180,36Z"/>
+                <path class="shirt-stroke" d="M182,37 C210,53 290,53 318,37" stroke-width="10"/>
+                <path d="M182,37 C210,53 290,53 318,37" stroke="#000" stroke-opacity=".1" stroke-width="10"/>
+                <path d="M187,45 C213,61 287,61 313,45" stroke="#000" stroke-opacity=".25" stroke-width="1.2" stroke-dasharray="4 3"/>
+              </g>
+
+              <use href="#shirtPath" fill="none" stroke="#000" stroke-opacity=".16" stroke-width="2"/>
+              <rect id="printOutline" x="150" y="110" width="200" height="290" rx="8" fill="none" stroke-width="1.5" stroke-dasharray="6 5"/>
+              <g id="handles"></g>
+            </svg>
+          </div>
+          <div class="view is-hidden" id="view3d" role="img" aria-label="Interactive 3D preview of the shirt. Drag to orbit, scroll or pinch to zoom."></div>
+
+          <div class="stage-bar">
+            <div class="seg" role="group" aria-label="Preview mode">
+              <button type="button" data-mode="2d" aria-pressed="true">2D</button>
+              <button type="button" data-mode="3d" aria-pressed="false">3D</button>
+            </div>
+            <div class="seg" role="group" aria-label="Shirt side">
+              <button type="button" data-side="front" aria-pressed="true">Front</button>
+              <button type="button" data-side="back" aria-pressed="false">Back</button>
+            </div>
+          </div>
+          <div class="stage-hint" id="stageHint">Drag to move · corners to scale · top handle to rotate</div>
+          <div class="notice" id="notice" role="status" hidden></div>
+          <div class="loading" id="loading3d" hidden>Loading 3D studio…</div>
+        </div>
+      </div>
+
+      <!-- ================= Control panel ================= -->
+      <aside class="panel card" aria-label="Design controls">
+        <section aria-labelledby="hUpload">
+          <h2 id="hUpload">Upload design</h2>
+          <label class="dropzone" id="dropzone" for="fileInput">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0L8 8m4-4 4 4M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+            <strong>Drop an image here or click to browse</strong>
+            <span>PNG, JPG, SVG or WEBP · stays on your device</span>
+          </label>
+          <input id="fileInput" class="sr-only" type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp,.svg">
+        </section>
+
+        <section aria-labelledby="hLayers">
+          <h2 id="hLayers">Layers</h2>
+          <ul class="layers" id="layerList"></ul>
+        </section>
+
+        <section aria-labelledby="hColor">
+          <h2 id="hColor">Shirt color</h2>
+          <div class="swatches" id="swatches" role="group" aria-labelledby="hColor"></div>
+        </section>
+
+        <section aria-labelledby="hPlace">
+          <h2 id="hPlace">Placement</h2>
+          <div class="seg full" role="group" aria-label="Shirt side">
+            <button type="button" data-side="front" aria-pressed="true">Front</button>
+            <button type="button" data-side="back" aria-pressed="false">Back</button>
+          </div>
+          <div class="presets" role="group" aria-label="Placement presets">
+            <button type="button" class="btn btn-sm" data-preset="center">Center chest</button>
+            <button type="button" class="btn btn-sm" data-preset="pocket">Left chest pocket</button>
+            <button type="button" class="btn btn-sm" data-preset="full">Full front</button>
+            <button type="button" class="btn btn-sm" data-preset="upperBack">Upper back</button>
+          </div>
+        </section>
+
+        <section aria-labelledby="hTransform">
+          <h2 id="hTransform">Transform <span class="muted" id="transformTarget"></span></h2>
+          <div class="range"><label for="rScale">Scale</label><input id="rScale" type="range" min="20" max="300" step="1" value="100"><output id="oScale" for="rScale">100%</output></div>
+          <div class="range"><label for="rRot">Rotation</label><input id="rRot" type="range" min="-180" max="180" step="1" value="0"><output id="oRot" for="rRot">0°</output></div>
+          <div class="range"><label for="rX">X offset</label><input id="rX" type="range" min="-100" max="100" step="1" value="0"><output id="oX" for="rX">0</output></div>
+          <div class="range"><label for="rY">Y offset</label><input id="rY" type="range" min="-145" max="145" step="1" value="0"><output id="oY" for="rY">0</output></div>
+        </section>
+
+        <section aria-labelledby="hPrint">
+          <h2 id="hPrint">Print style</h2>
+          <div class="range"><label for="rOpacity">Opacity</label><input id="rOpacity" type="range" min="10" max="100" step="1" value="100"><output id="oOpacity" for="rOpacity">100%</output></div>
+          <div class="seg full" role="group" aria-label="Print look" style="margin-top:8px">
+            <button type="button" data-look="normal" aria-pressed="true">Normal</button>
+            <button type="button" data-look="vintage" aria-pressed="false">Vintage / faded</button>
+          </div>
+        </section>
+
+        <section aria-labelledby="hText">
+          <h2 id="hText">Add text</h2>
+          <label class="field"><span>Text</span><input id="textInput" class="input" type="text" value="Made with love" maxlength="40"></label>
+          <div class="grid-2">
+            <label class="field"><span>Font</span><select id="fontSelect" class="input"></select></label>
+            <label class="field"><span>Color</span><input id="textColor" class="input" type="color" value="#1b1b1f"></label>
+          </div>
+          <div class="row" style="justify-content:space-between">
+            <label class="check"><input type="checkbox" id="textCurved"> Curved text</label>
+            <button type="button" class="btn btn-sm" id="addText">Add text layer</button>
+          </div>
+          <p class="muted hint" id="textHint">Select a text layer to edit it live.</p>
+        </section>
+
+        <section aria-labelledby="h3d">
+          <h2 id="h3d">3D model <span class="muted">(optional)</span></h2>
+          <div class="row">
+            <label class="btn btn-sm" for="glbInput">Upload .glb tee</label>
+            <input id="glbInput" class="sr-only" type="file" accept=".glb,model/gltf-binary">
+            <button type="button" class="btn btn-sm btn-ghost" id="glbReset" hidden>Use built-in tee</button>
+          </div>
+          <p class="muted hint">The 3D view builds a soft tee from the same SVG outline. Upload your own model to project the print onto it.</p>
+        </section>
+
+        <section aria-labelledby="hPrice">
+          <h2 id="hPrice">Price &amp; publish</h2>
+          <div class="price"><span class="muted">Retail price</span><strong id="retail">$26.00</strong></div>
+          <div class="range"><label for="markup">Markup</label><input id="markup" type="range" min="0" max="30" step="1" value="8"><output id="markupOut" for="markup">$8</output></div>
+          <p class="earn">Your earnings: <b id="earnings">$8.00</b> per sale · base price <span id="basePrice">$18.00</span></p>
+          <label class="field"><span>Design title</span><input id="titleInput" class="input" type="text" value="My Threadly tee" maxlength="40"></label>
+          <div class="actions">
+            <button type="button" class="btn" id="resetBtn">Reset</button>
+            <button type="button" class="btn" id="downloadBtn">Download mockup (PNG)</button>
+            <button type="button" class="btn btn-primary" id="publishBtn">Publish to marketplace</button>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ================= Community gallery ================= -->
+  <section class="wrap" id="gallery" aria-labelledby="galleryTitle">
+    <div class="section-head">
+      <div>
+        <h2 id="galleryTitle">Community designs</h2>
+        <p>Fresh tees from Threadly creators. Try any of them on in the designer.</p>
+      </div>
+    </div>
+    <div class="gallery-grid" id="galleryGrid"></div>
+  </section>
+
+  <section class="sell wrap" id="sell" aria-labelledby="sellTitle">
+    <div class="section-head"><div><h2 id="sellTitle">Sell on Threadly</h2><p>No inventory, no upfront cost. You design, we print and ship.</p></div></div>
+    <div class="steps">
+      <div class="card step"><b>1</b><h3>Design</h3><p>Upload your art or type a slogan, then place it on the shirt.</p></div>
+      <div class="card step"><b>2</b><h3>Set your price</h3><p>Choose your markup and see your earnings per sale right away.</p></div>
+      <div class="card step"><b>3</b><h3>Publish</h3><p>Your tee goes live in the community gallery for everyone to buy.</p></div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap footer-inner">
+    <span>© 2026 Threadly · An MVP demo</span>
+    <nav class="footer-links" aria-label="Footer">
+      <a href="#gallery">Explore</a><a href="#designer">Create</a><a href="#sell">Sell</a>
+      <a href="#" onclick="return false">Help</a><a href="#" onclick="return false">Terms</a><a href="#" onclick="return false">Privacy</a>
+    </nav>
+  </div>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<noscript><p style="text-align:center;padding:16px">Threadly's designer needs JavaScript.</p></noscript>
+
+<script type="module">
+/* =====================================================================
+   utils
+   ===================================================================== */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const uid = () => Math.random().toString(36).slice(2, 10);
+const money = n => '$' + n.toFixed(2);
+const escapeHTML = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const svgToDataURL = svg => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+
+function hexToRgb(hex) {
+  let h = hex.replace('#', '');
+  if (h.length === 3) h = [...h].map(c => c + c).join('');
+  const n = parseInt(h, 16);
+  return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+}
+function luminance(hex) {
+  const { r, g, b } = hexToRgb(hex);
+  return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+}
+const isLightShirt = hex => luminance(hex) > 0.55;
+
+function loadImage(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('Could not read that image.'));
+    img.src = src;
+  });
+}
+function readFile(file, as = 'dataURL') {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(r.result);
+    r.onerror = () => reject(r.error);
+    as === 'text' ? r.readAsText(file) : r.readAsDataURL(file);
+  });
+}
+/* SVGs without width/height have no reliable intrinsic size in <img>/canvas.
+   Give them one from the viewBox so aspect ratio survives everywhere. */
+function normalizeSvg(text) {
+  try {
+    const doc = new DOMParser().parseFromString(text, 'image/svg+xml');
+    const root = doc.documentElement;
+    if (root.nodeName.toLowerCase() !== 'svg' || doc.querySelector('parsererror')) return null;
+    root.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    const vb = (root.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number);
+    const w = root.getAttribute('width') || '', h = root.getAttribute('height') || '';
+    const hasSize = parseFloat(w) > 0 && parseFloat(h) > 0 && !w.includes('%') && !h.includes('%');
+    if (!hasSize && vb.length === 4 && vb[2] > 0 && vb[3] > 0) {
+      const k = 600 / Math.max(vb[2], vb[3]);
+      root.setAttribute('width', vb[2] * k);
+      root.setAttribute('height', vb[3] * k);
+    }
+    return svgToDataURL(new XMLSerializer().serializeToString(root));
+  } catch { return null; }
+}
+let toastTimer;
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
+}
+let noticeTimer;
+function notice(msg) {
+  const n = $('#notice');
+  n.textContent = msg;
+  n.hidden = false;
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => (n.hidden = true), 7000);
+}
+function downloadDataURL(url, name) {
+  const a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.append(a); a.click(); a.remove();
+}
+function stageBackground(ctx, w, h) {
+  const cs = getComputedStyle(document.documentElement);
+  const g = ctx.createRadialGradient(w / 2, h * 0.3, 0, w / 2, h * 0.3, Math.max(w, h) * 0.8);
+  g.addColorStop(0, cs.getPropertyValue('--stage-a').trim() || '#fff');
+  g.addColorStop(1, cs.getPropertyValue('--stage-b').trim() || '#e6e8f0');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+}
+
+/* =====================================================================
+   shirt geometry (shared by the SVG mockup, 3D extrusion and thumbnails)
+   ===================================================================== */
+const SHIRT_PATH = 'M180,36 C205,78 295,78 320,36 L395,60 L478,160 L425,200 L390,165 C388,300 392,420 396,520 C330,534 170,534 104,520 C108,420 112,300 110,165 L75,200 L22,160 L105,60 Z';
+// Printable area in SVG units. Layer transforms (x, y) are offsets from its center.
+const PRINT = { x: 150, y: 110, w: 200, h: 290, cx: 250, cy: 255 };
+const SCALE_MIN = 0.2, SCALE_MAX = 3;
+const BASE_PRICE = 18;
+
+/* =====================================================================
+   state: the single source of truth. Both renderers only read from it.
+   ===================================================================== */
+const state = {
+  mode: '2d',            // '2d' | '3d'
+  side: 'front',         // which side is shown / edited
+  color: '#ffffff',
+  layers: [],            // { id, type:'image'|'text', name, side, src, img, w, h, transform:{x,y,scale,rotation}, ...text props }
+  selectedId: null,
+  print: { opacity: 1, look: 'normal' },
+  markup: 8,
+};
+const selectedLayer = () => state.layers.find(l => l.id === state.selectedId) || null;
+
+/* Batches every state change into one render per frame. */
+const app = {
+  queued: false,
+  update() {
+    if (this.queued) return;
+    this.queued = true;
+    requestAnimationFrame(() => {
+      this.queued = false;
+      svgRenderer.render();
+      threeRenderer.update();
+      controls.sync();
+    });
+  },
+};
+
+/* =====================================================================
+   design data: default demo logo + community gallery
+   ===================================================================== */
+const S = (body, vb = '0 0 200 200') => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}" width="600" height="600">${body}</svg>`;
+
+const DEFAULT_DESIGN = S(`
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6b5bff"/><stop offset="1" stop-color="#ff5fa2"/></linearGradient></defs>
+  <circle cx="110" cy="110" r="100" fill="url(#g)"/>
+  <circle cx="110" cy="110" r="86" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="1 7" stroke-linecap="round"/>
+  <path d="M70 76 h80 v20 h-30 v64 h-20 v-64 h-30z" fill="#fff"/>
+  <text x="110" y="60" text-anchor="middle" font-family="Arial, sans-serif" font-weight="800" font-size="15" letter-spacing="5" fill="#fff">THREADLY</text>
+  <text x="110" y="180" text-anchor="middle" font-family="Arial, sans-serif" font-weight="700" font-size="11" letter-spacing="4" fill="#fff">EST · 2026</text>`, '0 0 220 220');
+
+function pixelHeart() {
+  const rows = ['.XX.XX.', 'XXXXXXX', 'XXXXXXX', '.XXXXX.', '..XXX..', '...X...'];
+  let out = '';
+  rows.forEach((r, y) => [...r].forEach((c, x) => {
+    if (c === 'X') out += `<rect x="${30 + x * 20}" y="${30 + y * 20}" width="20" height="20" fill="${x === 1 && y === 1 ? '#ffd1dc' : '#ff4d6d'}"/>`;
+  }));
+  return out + '<text x="100" y="185" text-anchor="middle" font-family="Courier New, monospace" font-weight="700" font-size="22" fill="#fff" letter-spacing="2">PLAYER 2</text>';
+}
+
+const COMMUNITY = [
+  { title: 'Sunset Peaks', creator: 'Maya Chen', price: 28, likes: 1243, color: '#1f2a44', svg: S(`
+    <defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb347"/><stop offset="1" stop-color="#ff5f6d"/></linearGradient><clipPath id="c"><circle cx="100" cy="100" r="80"/></clipPath></defs>
+    <g clip-path="url(#c)"><rect width="200" height="200" fill="url(#s)"/><g fill="#ffe3a3" opacity=".9"><rect x="20" y="92" width="160" height="5"/><rect x="20" y="104" width="160" height="4"/><rect x="20" y="115" width="160" height="3"/></g>
+    <path d="M10 190 L70 95 L105 140 L135 105 L195 190Z" fill="#2b2d5c"/><path d="M70 95 L82 114 L74 110 L62 118Z" fill="#fff"/></g>
+    <circle cx="100" cy="100" r="80" fill="none" stroke="#fff" stroke-width="5"/>`) },
+  { title: 'Retro Wave', creator: 'Diego Alvarez', price: 26, likes: 987, color: '#1a1a1c', svg: S(`
+    <circle cx="100" cy="88" r="62" fill="#ff3d81"/><g fill="#1a1a1c"><rect x="30" y="96" width="140" height="6"/><rect x="30" y="110" width="140" height="8"/><rect x="30" y="126" width="140" height="10"/></g>
+    <text x="100" y="182" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="34" fill="#20e3d8" letter-spacing="3">RETRO</text>`) },
+  { title: 'Good Vibes Only', creator: 'Priya Nair', price: 24, likes: 2310, color: '#e2d3b5', svg: S(`
+    <circle cx="100" cy="100" r="86" fill="none" stroke="#3a2e25" stroke-width="6"/><circle cx="100" cy="100" r="74" fill="none" stroke="#3a2e25" stroke-width="2" stroke-dasharray="4 5"/>
+    <path d="M100 30 l5 10 11 1 -8 7 3 11 -11 -6 -11 6 3 -11 -8 -7 11 -1z" fill="#c2552d"/>
+    <text x="100" y="96" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-weight="700" font-size="34" fill="#c2552d">Good</text>
+    <text x="100" y="130" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-weight="700" font-size="34" fill="#c2552d">Vibes</text>
+    <text x="100" y="154" text-anchor="middle" font-family="Arial, sans-serif" font-weight="700" font-size="13" letter-spacing="5" fill="#3a2e25">ONLY</text>`) },
+  { title: 'Geo Fox', creator: 'Tom Becker', price: 27, likes: 1540, color: '#ffffff', svg: S(`
+    <polygon points="40,40 75,85 100,75 125,85 160,40 150,110 100,165 50,110" fill="#ff7a29"/><polygon points="40,40 75,85 60,95" fill="#c94f12"/><polygon points="160,40 125,85 140,95" fill="#c94f12"/>
+    <polygon points="50,110 100,120 100,165" fill="#fff3e6"/><polygon points="150,110 100,120 100,165" fill="#f2dcc5"/><polygon points="92,150 108,150 100,165" fill="#222"/>
+    <circle cx="78" cy="105" r="6" fill="#222"/><circle cx="122" cy="105" r="6" fill="#222"/>`) },
+  { title: 'Coffee First', creator: 'Lena Novak', price: 22, likes: 876, color: '#b7b9bf', svg: S(`
+    <path d="M55 70 h80 v55 a30 30 0 0 1 -30 30 h-20 a30 30 0 0 1 -30 -30z" fill="#4a2c1d"/><path d="M135 82 h10 a16 16 0 0 1 0 32 h-10" fill="none" stroke="#4a2c1d" stroke-width="9"/>
+    <path d="M80 28 q-8 12 0 22 q8 10 0 18 M102 24 q-8 12 0 22 q8 10 0 18" fill="none" stroke="#4a2c1d" stroke-width="5" stroke-linecap="round"/>
+    <text x="100" y="190" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="21" fill="#4a2c1d">COFFEE FIRST</text>`) },
+  { title: 'Night Owl', creator: 'Sam Okafor', price: 25, likes: 1102, color: '#24533c', svg: S(`
+    <path d="M120 30 A70 70 0 1 0 170 140 A56 56 0 1 1 120 30Z" fill="#ffd86b"/><g fill="#fff"><circle cx="40" cy="45" r="3"/><circle cx="160" cy="40" r="2.5"/><circle cx="150" cy="80" r="2"/><circle cx="30" cy="140" r="2.5"/></g>
+    <text x="100" y="192" text-anchor="middle" font-family="Arial, sans-serif" font-weight="800" font-size="22" fill="#ffd86b" letter-spacing="4">NIGHT OWL</text>`) },
+  { title: 'Bauhaus Grid', creator: 'Anna Weiss', price: 30, likes: 654, color: '#f4c6d2', svg: S(`
+    <rect x="20" y="20" width="80" height="80" fill="#1d3fbb"/><circle cx="140" cy="60" r="40" fill="#f2b705"/><path d="M20 180 A80 80 0 0 1 100 100 V180Z" fill="#e63b2e"/>
+    <rect x="100" y="100" width="80" height="80" fill="#111"/><circle cx="140" cy="140" r="22" fill="#f6f1e7"/>`) },
+  { title: 'Plant Parent', creator: 'Kai Mendes', price: 23, likes: 1876, color: '#ffffff', svg: S(`
+    <path d="M100 160 C100 120 100 90 100 50" stroke="#2f6b3c" stroke-width="5" fill="none"/><path d="M100 80 C70 80 50 60 48 35 C75 35 96 52 100 80Z" fill="#4c9a5b"/>
+    <path d="M100 105 C130 105 152 85 154 58 C126 58 104 76 100 105Z" fill="#3c8a4b"/><path d="M100 130 C74 130 56 114 54 92 C78 92 96 106 100 130Z" fill="#5fb06d"/>
+    <path d="M70 150 h60 l-8 40 h-44z" fill="#c66b3d"/><rect x="64" y="144" width="72" height="12" rx="3" fill="#a9532a"/>`) },
+  { title: 'Pixel Heart', creator: 'Yuki Tanaka', price: 21, likes: 3021, color: '#1f2a44', svg: S(pixelHeart()) },
+  { title: 'Ride Free', creator: 'Omar Haddad', price: 26, likes: 742, color: '#c62f2f', svg: S(`
+    <g fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><circle cx="55" cy="120" r="32"/><circle cx="145" cy="120" r="32"/>
+    <path d="M55 120 L85 70 L130 70 L145 120 M85 70 L100 120 L130 70 M100 120 L55 120 M76 58 h18 M130 70 l-6 -18 h14"/></g>
+    <text x="100" y="190" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-weight="700" font-size="26" fill="#fff">Ride Free</text>`) },
+].map(d => ({ ...d, id: uid(), src: svgToDataURL(d.svg) }));
+
+/* =====================================================================
+   layers: every layer (image OR text) ends up as a raster/SVG `src`, so the
+   2D mockup, the 3D decal texture and PNG export all draw the same thing.
+   ===================================================================== */
+const FONTS = [
+  { name: 'Bebas Neue', weight: 400 }, { name: 'Pacifico', weight: 400 }, { name: 'Permanent Marker', weight: 400 },
+  { name: 'Playfair Display', weight: 700 }, { name: 'Space Grotesk', weight: 700 }, { name: 'Inter', weight: 800 },
+];
+const TEXT_PX = 120;     // canvas font size used to rasterize text
+const TEXT_UNIT = 0.26;  // SVG units per canvas pixel for text layers
+
+async function createImageLayer(src, { name = 'Image', side = state.side, transform = {}, fill = false } = {}) {
+  const img = await loadImage(src);
+  const nw = img.naturalWidth || 300, nh = img.naturalHeight || 300;
+  // fill: the image already IS a full print area (e.g. a published design); otherwise fit to 150 units.
+  const k = fill ? Math.min(PRINT.w / nw, PRINT.h / nh) : 150 / Math.max(nw, nh);
+  return {
+    id: uid(), type: 'image', name, side, src, img, w: nw * k, h: nh * k,
+    transform: { x: 0, y: fill ? 0 : -40, scale: 1, rotation: 0, ...transform },
+  };
+}
+
+function renderTextCanvas({ text, font, color, curved }) {
+  const f = FONTS.find(x => x.name === font) || FONTS[0];
+  const fontStr = `${f.weight} ${TEXT_PX}px "${f.name}", sans-serif`;
+  const c = document.createElement('canvas');
+  const ctx = c.getContext('2d');
+  const str = text.trim() || ' ';
+  ctx.font = fontStr;
+  const W = Math.max(ctx.measureText(str).width, 1);
+  if (!curved) {
+    c.width = Math.ceil(W + TEXT_PX * 0.7);
+    c.height = Math.ceil(TEXT_PX * 1.5);
+    ctx.font = fontStr; ctx.fillStyle = color;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(str, c.width / 2, c.height / 2 + TEXT_PX * 0.04);
+    return c;
+  }
+  // Curved: place glyphs one by one along an arc whose length equals the text width.
+  const theta = clamp(W / (TEXT_PX * 3.2), 0.6, 2.6); // total arc angle (radians)
+  const R = W / theta;
+  const top = TEXT_PX * 1.05;
+  c.width = Math.ceil(2 * R * Math.sin(theta / 2) + TEXT_PX * 1.6);
+  c.height = Math.ceil(top + R * (1 - Math.cos(theta / 2)) + TEXT_PX * 0.5);
+  ctx.font = fontStr; ctx.fillStyle = color;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  const cx = c.width / 2, cy = top + R;
+  let a = -Math.PI / 2 - theta / 2;
+  for (const ch of str) {
+    const cw = ctx.measureText(ch).width;
+    a += cw / 2 / R;
+    ctx.save();
+    ctx.translate(cx + R * Math.cos(a), cy + R * Math.sin(a));
+    ctx.rotate(a + Math.PI / 2);
+    ctx.fillText(ch, 0, 0);
+    ctx.restore();
+    a += cw / 2 / R;
+  }
+  return c;
+}
+
+/* Re-rasterize a text layer. `version` drops stale results while the user types. */
+async function refreshTextLayer(layer) {
+  const v = ++layer.version;
+  const f = FONTS.find(x => x.name === layer.font) || FONTS[0];
+  try { await document.fonts.load(`${f.weight} ${TEXT_PX}px "${f.name}"`); } catch { /* fall back to system font */ }
+  if (v !== layer.version) return;
+  const c = renderTextCanvas(layer);
+  const src = c.toDataURL('image/png');
+  const img = await loadImage(src);
+  if (v !== layer.version) return;
+  Object.assign(layer, { src, img, w: c.width * TEXT_UNIT, h: c.height * TEXT_UNIT, name: layer.text.trim() || 'Text' });
+  app.update();
+}
+
+async function createTextLayer(props) {
+  const layer = {
+    id: uid(), type: 'text', side: state.side, version: 0, src: '', img: null, w: 1, h: 1, name: props.text,
+    transform: { x: 0, y: 70, scale: 1, rotation: 0 }, ...props,
+  };
+  await refreshTextLayer(layer);
+  return layer;
+}
+
+/* Composite one side's layers into a canvas covering the print area.
+   Used for the 3D decal texture and for published-design thumbnails. */
+const speckleCache = new Map();
+function speckle(w, h) {
+  const key = w + 'x' + h;
+  if (speckleCache.has(key)) return speckleCache.get(key);
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const ctx = c.getContext('2d');
+  for (let i = 0; i < (w * h) / 90; i++) {
+    ctx.fillStyle = `rgba(0,0,0,${0.25 + Math.random() * 0.6})`;
+    ctx.beginPath();
+    ctx.arc(Math.random() * w, Math.random() * h, 0.6 + Math.random() * 1.8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  speckleCache.set(key, c);
+  return c;
+}
+function paintPrint(canvas, side) {
+  const ctx = canvas.getContext('2d');
+  const k = canvas.width / PRINT.w;
+  const vintage = state.print.look === 'vintage';
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.save();
+  ctx.globalAlpha = state.print.opacity;
+  if (vintage) ctx.filter = 'contrast(0.8) saturate(0.6) brightness(1.05)';
+  for (const l of state.layers) {
+    if (l.side !== side || !l.img) continue;
+    const t = l.transform;
+    ctx.save();
+    ctx.translate((PRINT.w / 2 + t.x) * k, (PRINT.h / 2 + t.y) * k);
+    ctx.rotate((t.rotation * Math.PI) / 180);
+    ctx.scale(t.scale * k, t.scale * k);
+    ctx.drawImage(l.img, -l.w / 2, -l.h / 2, l.w, l.h);
+    ctx.restore();
+  }
+  ctx.restore();
+  if (vintage) { // knock random specks out of the ink
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.drawImage(speckle(canvas.width, canvas.height), 0, 0);
+    ctx.restore();
+  }
+}
+
+/* =====================================================================
+   svgRenderer: 2D mockup, on-canvas handles, PNG export
+   ===================================================================== */
+const svgRenderer = (() => {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = $('#shirtSvg');
+  const layersG = $('#printLayers');
+  const printGroup = $('#printGroup');
+  const handlesG = $('#handles');
+  const outline = $('#printOutline');
+  const nodes = new Map(); // layer id -> <g>
+  $('#shirtPath').setAttribute('d', SHIRT_PATH);
+
+  const el = (tag, attrs = {}) => {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    return e;
+  };
+  const layerTransform = t => `translate(${PRINT.cx + t.x} ${PRINT.cy + t.y}) rotate(${t.rotation}) scale(${t.scale})`;
+
+  function render() {
+    // Colors are set as inline styles (not CSS vars) so a serialized copy keeps them for export.
+    $$('.shirt-fill', svg).forEach(e => (e.style.fill = state.color));
+    $$('.shirt-stroke', svg).forEach(e => (e.style.stroke = state.color));
+    $$('.only-front', svg).forEach(e => (e.style.display = state.side === 'front' ? '' : 'none'));
+    $$('.only-back', svg).forEach(e => (e.style.display = state.side === 'back' ? '' : 'none'));
+
+    // Blending: on light shirts the ink is multiplied into the fabric (white areas of the art
+    // vanish and the cotton texture shows through, like water-based ink). Multiply would make
+    // art invisible on dark shirts, so there the print is drawn normally and only the shading
+    // layer above it darkens it in the folds.
+    printGroup.style.mixBlendMode = isLightShirt(state.color) ? 'multiply' : 'normal';
+    layersG.setAttribute('filter', `url(#${state.print.look === 'vintage' ? 'printVintage' : 'printWarp'})`);
+    layersG.setAttribute('opacity', state.print.opacity);
+
+    const visible = state.layers.filter(l => l.side === state.side);
+    const keep = new Set(visible.map(l => l.id));
+    for (const [id, g] of nodes) if (!keep.has(id)) { g.remove(); nodes.delete(id); }
+    visible.forEach((l, i) => {
+      let g = nodes.get(l.id);
+      if (!g) {
+        g = el('g', { class: 'layer', 'data-id': l.id });
+        g.append(el('image', { preserveAspectRatio: 'none' }));
+        nodes.set(l.id, g);
+      }
+      const im = g.firstChild;
+      if (g._src !== l.src) { im.setAttribute('href', l.src); g._src = l.src; }
+      im.setAttribute('x', -l.w / 2); im.setAttribute('y', -l.h / 2);
+      im.setAttribute('width', l.w); im.setAttribute('height', l.h);
+      g.setAttribute('transform', layerTransform(l.transform));
+      if (layersG.children[i] !== g) layersG.insertBefore(g, layersG.children[i] || null);
+    });
+    renderHandles();
+  }
+
+  function handle(x, y, role) {
+    const g = el('g', { class: `h-handle h-${role}`, 'data-role': role, transform: `translate(${x} ${y})` });
+    g.append(el('circle', { r: 20, class: 'h-hit' }), el('circle', { r: 7.5, class: 'h-dot' }));
+    return g;
+  }
+  function renderHandles() {
+    handlesG.replaceChildren();
+    const l = selectedLayer();
+    if (!l || l.side !== state.side) return;
+    const t = l.transform, hw = (l.w * t.scale) / 2, hh = (l.h * t.scale) / 2;
+    const g = el('g', { transform: `translate(${PRINT.cx + t.x} ${PRINT.cy + t.y}) rotate(${t.rotation})` });
+    g.append(
+      el('rect', { x: -hw, y: -hh, width: hw * 2, height: hh * 2, class: 'h-box', 'data-role': 'move' }),
+      el('line', { x1: 0, y1: -hh, x2: 0, y2: -hh - 28, class: 'h-line' }),
+      handle(-hw, -hh, 'scale'), handle(hw, -hh, 'scale'), handle(-hw, hh, 'scale'), handle(hw, hh, 'scale'),
+      handle(0, -hh - 28, 'rotate'),
+    );
+    handlesG.append(g);
+  }
+
+  /* ---------- pointer interaction (mouse + touch via Pointer Events) ---------- */
+  const toSvgPoint = e => {
+    const p = svg.createSVGPoint();
+    p.x = e.clientX; p.y = e.clientY;
+    return p.matrixTransform(svg.getScreenCTM().inverse());
+  };
+  let drag = null;
+  svg.addEventListener('pointerdown', e => {
+    let role = e.target.closest('[data-role]')?.dataset.role;
+    const layerEl = e.target.closest('.layer');
+    if (!role && layerEl) { state.selectedId = layerEl.dataset.id; role = 'move'; }
+    if (!role) return;
+    const l = selectedLayer();
+    if (!l) return;
+    e.preventDefault();
+    svg.setPointerCapture(e.pointerId);
+    const p = toSvgPoint(e);
+    const c = { x: PRINT.cx + l.transform.x, y: PRINT.cy + l.transform.y };
+    drag = { role, p0: p, t0: { ...l.transform }, c, d0: Math.hypot(p.x - c.x, p.y - c.y) || 1, a0: Math.atan2(p.y - c.y, p.x - c.x) };
+    outline.classList.add('show');
+    app.update();
+  });
+  svg.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const l = selectedLayer();
+    if (!l) return;
+    const p = toSvgPoint(e), t = l.transform;
+    if (drag.role === 'move') {
+      // constrain the design's center to the print area
+      t.x = clamp(drag.t0.x + p.x - drag.p0.x, -PRINT.w / 2, PRINT.w / 2);
+      t.y = clamp(drag.t0.y + p.y - drag.p0.y, -PRINT.h / 2, PRINT.h / 2);
+    } else if (drag.role === 'scale') {
+      t.scale = clamp((drag.t0.scale * Math.hypot(p.x - drag.c.x, p.y - drag.c.y)) / drag.d0, SCALE_MIN, SCALE_MAX);
+    } else {
+      let a = drag.t0.rotation + ((Math.atan2(p.y - drag.c.y, p.x - drag.c.x) - drag.a0) * 180) / Math.PI;
+      a = ((((a + 180) % 360) + 360) % 360) - 180;
+      if (e.shiftKey) a = Math.round(a / 15) * 15;
+      t.rotation = Math.round(a);
+    }
+    app.update();
+  });
+  const endDrag = () => {
+    if (!drag) return;
+    drag = null;
+    outline.classList.remove('show');
+  };
+  svg.addEventListener('pointerup', endDrag);
+  svg.addEventListener('pointercancel', endDrag);
+
+  // keyboard: arrows move, +/- scale, [ ] rotate, Delete removes
+  svg.addEventListener('keydown', e => {
+    const l = selectedLayer();
+    if (!l || l.side !== state.side) return;
+    const t = l.transform, step = e.shiftKey ? 10 : 2;
+    const k = e.key;
+    if (k === 'ArrowLeft') t.x -= step;
+    else if (k === 'ArrowRight') t.x += step;
+    else if (k === 'ArrowUp') t.y -= step;
+    else if (k === 'ArrowDown') t.y += step;
+    else if (k === '+' || k === '=') t.scale *= 1.05;
+    else if (k === '-' || k === '_') t.scale /= 1.05;
+    else if (k === '[') t.rotation -= 5;
+    else if (k === ']') t.rotation += 5;
+    else if (k === 'Delete' || k === 'Backspace') { controls.removeLayer(l.id); e.preventDefault(); return; }
+    else return;
+    e.preventDefault();
+    t.x = clamp(t.x, -PRINT.w / 2, PRINT.w / 2);
+    t.y = clamp(t.y, -PRINT.h / 2, PRINT.h / 2);
+    t.scale = clamp(t.scale, SCALE_MIN, SCALE_MAX);
+    t.rotation = clamp(t.rotation, -180, 180);
+    app.update();
+  });
+
+  /* ---------- export: serialize the SVG (minus editor chrome) and rasterize ---------- */
+  async function exportPNG() {
+    const W = 1000, H = 1120;
+    const clone = svg.cloneNode(true);
+    clone.querySelector('#handles').remove();
+    clone.querySelector('#printOutline').remove();
+    clone.setAttribute('width', W);
+    clone.setAttribute('height', H);
+    clone.removeAttribute('style');
+    // All embedded images are data: URLs, so the standalone SVG renders them.
+    const img = await loadImage(svgToDataURL(new XMLSerializer().serializeToString(clone)));
+    const c = document.createElement('canvas');
+    c.width = W + 120; c.height = H + 120;
+    const ctx = c.getContext('2d');
+    stageBackground(ctx, c.width, c.height);
+    ctx.drawImage(img, 60, 60, W, H);
+    return c.toDataURL('image/png');
+  }
+
+  return { render, exportPNG };
+})();
+
+/* =====================================================================
+   threeRenderer: 3D shirt from the SVG outline + DecalGeometry prints.
+   three.js is imported dynamically, so a CDN or WebGL failure never breaks 2D.
+   ===================================================================== */
+const threeRenderer = (() => {
+  const container = $('#view3d');
+  const U = 0.01; // SVG units -> world units (shirt ≈ 4.6 × 4.9)
+  let THREE, OrbitControls, SVGLoader, DecalGeometry, GLTFLoader;
+  let renderer, scene, camera, controls, raycaster;
+  let shirtRoot = null;         // Object3D currently shown (extruded tee or GLB scene)
+  let shirtMesh = null;         // mesh decals are projected onto
+  let shirtMaterials = [];
+  let modelKind = 'default';    // 'default' | 'glb'
+  let svgToWorld = null, frontZ = 0, backZ = 0;
+  let cottonTex = null, decalBump = null;
+  let ready = false, initPromise = null, running = false, userMoved = false;
+  let targetColor = null, azimuthGoal = null, lastSide = 'front';
+  const decals = { front: null, back: null };
+  const printCanvas = {}, printTex = {};
+
+  function webglAvailable() {
+    try {
+      const c = document.createElement('canvas');
+      return !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl')));
+    } catch { return false; }
+  }
+
+  function init() {
+    if (initPromise) return initPromise;
+    initPromise = (async () => {
+      if (!webglAvailable()) throw new Error('WebGL is not available');
+      const mods = await Promise.all([
+        import('three'),
+        import('three/addons/controls/OrbitControls.js'),
+        import('three/addons/loaders/SVGLoader.js'),
+        import('three/addons/geometries/DecalGeometry.js'),
+        import('three/addons/loaders/GLTFLoader.js'),
+      ]);
+      THREE = mods[0];
+      ({ OrbitControls } = mods[1]); ({ SVGLoader } = mods[2]); ({ DecalGeometry } = mods[3]); ({ GLTFLoader } = mods[4]);
+      setupScene();
+      buildDefaultShirt();
+      ready = true;
+      update(true);
+    })();
+    initPromise.catch(() => { initPromise = null; });
+    return initPromise;
+  }
+
+  function cottonTexture() {
+    // Procedural knit: per-pixel noise plus faint horizontal courses, used as a bump map.
+    const s = 256, c = document.createElement('canvas');
+    c.width = c.height = s;
+    const ctx = c.getContext('2d');
+    const img = ctx.createImageData(s, s);
+    for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) {
+      const v = 128 + (Math.random() - 0.5) * 70 + Math.sin(y * 1.6) * 18 + Math.sin(x * 0.8 + y * 0.3) * 8;
+      const i = (y * s + x) * 4;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    return t;
+  }
+
+  function setupScene() {
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.append(renderer.domElement);
+
+    scene = new THREE.Scene();
+    camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100);
+    camera.position.set(0, 0.4, 9);
+    raycaster = new THREE.Raycaster();
+
+    controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.enablePan = false;
+    controls.minPolarAngle = Math.PI * 0.3;
+    controls.maxPolarAngle = Math.PI * 0.62;
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 1.1;
+    controls.addEventListener('start', () => { controls.autoRotate = false; azimuthGoal = null; userMoved = true; });
+
+    // soft studio lighting: sky/ground fill, warm key with shadows, cool rim from behind
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x8d8a99, 1.1));
+    const key = new THREE.DirectionalLight(0xfff6ec, 2.0);
+    key.position.set(3, 5, 6);
+    scene.add(key);
+    // near-overhead light only for the ground shadow, so it stays short and soft
+    const top = new THREE.DirectionalLight(0xffffff, 0.5);
+    top.position.set(0.6, 12, 2);
+    top.castShadow = true;
+    top.shadow.mapSize.set(1024, 1024);
+    Object.assign(top.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 1, far: 30 });
+    top.shadow.bias = -0.0005;
+    scene.add(top);
+    const rim = new THREE.DirectionalLight(0xc4d6ff, 1.4);
+    rim.position.set(-4, 3, -5);
+    scene.add(rim);
+    const fill = new THREE.DirectionalLight(0xffffff, 0.5);
+    fill.position.set(-5, 0, 4);
+    scene.add(fill);
+
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.ShadowMaterial({ opacity: 0.1 }));
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -2.75;
+    ground.receiveShadow = true;
+    scene.add(ground);
+    // soft contact blob under the hem
+    const bc = document.createElement('canvas');
+    bc.width = bc.height = 128;
+    const bctx = bc.getContext('2d');
+    const rg = bctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+    rg.addColorStop(0, 'rgba(0,0,0,.45)'); rg.addColorStop(1, 'rgba(0,0,0,0)');
+    bctx.fillStyle = rg; bctx.fillRect(0, 0, 128, 128);
+    const blob = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 1.4), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(bc), transparent: true, depthWrite: false }));
+    blob.rotation.x = -Math.PI / 2;
+    blob.position.y = -2.74;
+    scene.add(blob);
+
+    cottonTex = cottonTexture();
+    cottonTex.repeat.set(1 / 24, 1 / 24); // extrude UVs are in SVG units: one knit tile ≈ 24 units
+    decalBump = cottonTex.clone();
+    decalBump.repeat.set(PRINT.w / 24, PRINT.h / 24); // decal UVs are 0..1 over the print area
+    decalBump.needsUpdate = true;
+
+    for (const side of ['front', 'back']) {
+      const c = document.createElement('canvas');
+      c.width = 1024;
+      c.height = Math.round((1024 * PRINT.h) / PRINT.w);
+      printCanvas[side] = c;
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      printTex[side] = t;
+    }
+
+    new ResizeObserver(resize).observe(container);
+    resize();
+  }
+
+  function resize() {
+    const w = container.clientWidth, h = container.clientHeight;
+    if (!w || !h) return;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    // distance that fits the whole shirt in both directions
+    const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const fit = Math.max(3.4, 3.1 / camera.aspect) / tan;
+    controls.minDistance = fit * 0.55;
+    controls.maxDistance = fit * 1.5;
+    if (!userMoved) camera.position.setLength(fit);
+  }
+
+  function disposeObject(obj) {
+    obj.traverse(o => {
+      if (!o.isMesh) return;
+      o.geometry?.dispose();
+      [].concat(o.material || []).forEach(m => m.dispose());
+    });
+  }
+  function setShirt(root, mesh, materials, kind) {
+    if (shirtRoot) { scene.remove(shirtRoot); disposeObject(shirtRoot); }
+    shirtRoot = root; shirtMesh = mesh; shirtMaterials = materials; modelKind = kind;
+    scene.add(root);
+    root.updateMatrixWorld(true);
+    rebuildDecals();
+  }
+
+  function buildDefaultShirt() {
+    // Reuse the exact 2D outline path: SVGLoader -> Shapes -> soft, pillowy extrusion.
+    const data = new SVGLoader().parse(`<svg xmlns="http://www.w3.org/2000/svg"><path d="${SHIRT_PATH}"/></svg>`);
+    const shapes = data.paths.flatMap(p => SVGLoader.createShapes(p));
+    const geo = new THREE.ExtrudeGeometry(shapes, {
+      depth: 4, curveSegments: 28,
+      bevelEnabled: true, bevelThickness: 24, bevelSize: 18, bevelOffset: -8, bevelSegments: 14,
+    });
+    // SVG is y-down. Rotating 180° about Z puts it upright (it also mirrors X, harmless for a
+    // symmetric tee) and, unlike scale(1,-1,1), keeps the triangle winding valid.
+    geo.rotateZ(Math.PI);
+    geo.scale(U, U, U);
+    geo.computeBoundingBox();
+    const c = geo.boundingBox.getCenter(new THREE.Vector3());
+    geo.translate(-c.x, -c.y, -c.z);
+    geo.computeBoundingBox();
+    frontZ = geo.boundingBox.max.z;
+    backZ = geo.boundingBox.min.z;
+    svgToWorld = (x, y) => new THREE.Vector3((x - 250) * U, -y * U - c.y, 0);
+
+    const mat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(state.color), roughness: 0.92, metalness: 0,
+      bumpMap: cottonTex, bumpScale: 0.6,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    setShirt(mesh, mesh, [mat], 'default');
+    $('#glbReset').hidden = true;
+  }
+
+  /* Decal projector for one side: an oriented box (position, orientation, size).
+     DecalGeometry collects the shirt triangles inside that box, clips them to it and
+     gives them UVs from the box's local X/Y, so the print canvas lands on the fabric
+     like a screen print, following the surface (bevels or a real GLB model's folds).
+     The box depth is kept below the shirt's thickness so the front print can never
+     bleed onto the back face. */
+  function projector(side) {
+    const front = side === 'front';
+    const orientation = new THREE.Euler(0, front ? 0 : Math.PI, 0);
+    if (modelKind === 'default') {
+      const pos = svgToWorld(PRINT.cx, PRINT.cy);
+      pos.z = front ? frontZ : backZ;
+      return { position: pos, orientation, size: new THREE.Vector3(PRINT.w * U, PRINT.h * U, (frontZ - backZ) * 0.9) };
+    }
+    // GLB: raycast toward the chest/back to find the surface, size the print from the bbox.
+    const box = new THREE.Box3().setFromObject(shirtMesh);
+    const size = box.getSize(new THREE.Vector3()), center = box.getCenter(new THREE.Vector3());
+    const origin = new THREE.Vector3(center.x, center.y + size.y * 0.08, front ? box.max.z + 1 : box.min.z - 1);
+    raycaster.set(origin, new THREE.Vector3(0, 0, front ? -1 : 1));
+    const hit = raycaster.intersectObject(shirtMesh, false)[0];
+    const pos = hit ? hit.point.clone() : new THREE.Vector3(center.x, center.y, front ? box.max.z : box.min.z);
+    const w = size.x * 0.4;
+    return { position: pos, orientation, size: new THREE.Vector3(w, (w * PRINT.h) / PRINT.w, size.z * 0.7) };
+  }
+
+  function rebuildDecals() {
+    shirtMesh.updateMatrixWorld(true);
+    for (const side of ['front', 'back']) {
+      if (decals[side]) { // dispose the old decal before projecting a new one
+        scene.remove(decals[side]);
+        decals[side].geometry.dispose();
+        decals[side].material.dispose();
+      }
+      const { position, orientation, size } = projector(side);
+      const geo = new DecalGeometry(shirtMesh, position, orientation, size);
+      const mat = new THREE.MeshStandardMaterial({
+        map: printTex[side], transparent: true, roughness: 0.95, metalness: 0,
+        bumpMap: decalBump, bumpScale: 0.6,
+        depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, // avoid z-fighting with the shirt
+      });
+      const m = new THREE.Mesh(geo, mat);
+      m.renderOrder = 1;
+      decals[side] = m;
+      scene.add(m); // decal vertices are already in world space
+    }
+  }
+
+  async function loadGLB(file) {
+    await init();
+    const buf = await file.arrayBuffer();
+    const gltf = await new Promise((res, rej) => new GLTFLoader().parse(buf, '', res, rej));
+    const root = gltf.scene;
+    // normalize: ~4.9 units tall, centered at the origin
+    let box = new THREE.Box3().setFromObject(root);
+    const size = box.getSize(new THREE.Vector3());
+    root.scale.multiplyScalar(4.9 / Math.max(size.x, size.y, 1e-6));
+    root.updateMatrixWorld(true);
+    box = new THREE.Box3().setFromObject(root);
+    root.position.sub(box.getCenter(new THREE.Vector3()));
+    root.updateMatrixWorld(true);
+    let best = null, bestVol = 0;
+    const mats = [];
+    root.traverse(o => {
+      if (!o.isMesh) return;
+      o.castShadow = o.receiveShadow = true;
+      o.material = [].concat(o.material).map(m => {
+        const n = m.clone();
+        if (n.color) n.color.set(state.color);
+        if ('roughness' in n) n.roughness = Math.max(n.roughness ?? 0.9, 0.85);
+        mats.push(n);
+        return n;
+      });
+      if (o.material.length === 1) o.material = o.material[0];
+      const s = new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3());
+      const vol = s.x * s.y * Math.max(s.z, 0.01);
+      if (vol > bestVol) { bestVol = vol; best = o; }
+    });
+    if (!best) throw new Error('No mesh found in that file');
+    setShirt(root, best, mats, 'glb');
+    $('#glbReset').hidden = false;
+    update(true);
+  }
+
+  function tick() {
+    if (targetColor) { // smooth color transition
+      shirtMaterials.forEach(m => m.color?.lerp(targetColor, 0.12));
+      if (shirtMaterials[0]?.color?.equals?.(targetColor)) targetColor = null;
+    }
+    if (azimuthGoal !== null) { // swing the camera around to the selected side
+      const sph = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
+      let d = azimuthGoal - sph.theta;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      sph.theta += d * 0.1;
+      if (Math.abs(d) < 0.004) azimuthGoal = null;
+      camera.position.setFromSpherical(sph).add(controls.target);
+    }
+    controls.update();
+    renderer.render(scene, camera);
+  }
+
+  function update(force = false) {
+    if (!ready) return;
+    targetColor = new THREE.Color(state.color);
+    if (state.side !== lastSide || force) {
+      if (state.side !== lastSide) { controls.autoRotate = false; azimuthGoal = state.side === 'front' ? 0 : Math.PI; }
+      lastSide = state.side;
+    }
+    if (running || force) {
+      for (const side of ['front', 'back']) {
+        paintPrint(printCanvas[side], side);
+        printTex[side].needsUpdate = true;
+      }
+    }
+  }
+
+  function start() {
+    if (!ready || running) return;
+    running = true;
+    resize();
+    update(true);
+    renderer.setAnimationLoop(tick);
+  }
+  function stop() {
+    if (!ready) return;
+    running = false;
+    renderer.setAnimationLoop(null);
+  }
+
+  function exportPNG() {
+    renderer.render(scene, camera);
+    const src = renderer.domElement;
+    const c = document.createElement('canvas');
+    c.width = src.width; c.height = src.height;
+    const ctx = c.getContext('2d');
+    stageBackground(ctx, c.width, c.height);
+    ctx.drawImage(src, 0, 0);
+    return c.toDataURL('image/png');
+  }
+
+  return {
+    init, start, stop, update, loadGLB, exportPNG,
+    resetModel: () => { if (ready) { buildDefaultShirt(); update(true); } },
+    get ready() { return ready; },
+  };
+})();
+
+/* =====================================================================
+   controls: panel <-> state wiring
+   ===================================================================== */
+const controls = (() => {
+  const SWATCHES = [
+    ['White', '#ffffff'], ['Black', '#1a1a1c'], ['Heather grey', '#b7b9bf'], ['Navy', '#1f2a44'],
+    ['Red', '#c62f2f'], ['Forest green', '#24533c'], ['Sand', '#e2d3b5'], ['Pastel pink', '#f4c6d2'],
+  ];
+  const PRESETS = {
+    center:    { side: 'front', x: 0,  y: -40, scale: 1,    rotation: 0 },
+    pocket:    { side: 'front', x: 58, y: -92, scale: 0.36, rotation: 0 }, // wearer's left = viewer's right
+    full:      { side: 'front', x: 0,  y: 5,   scale: 1.75, rotation: 0 },
+    upperBack: { side: 'back',  x: 0,  y: -70, scale: 0.95, rotation: 0 },
+  };
+  const sliders = {
+    scale:    { input: $('#rScale'), out: $('#oScale'), get: t => Math.round(t.scale * 100), set: (t, v) => (t.scale = v / 100), fmt: v => v + '%' },
+    rotation: { input: $('#rRot'),   out: $('#oRot'),   get: t => Math.round(t.rotation),   set: (t, v) => (t.rotation = v),     fmt: v => v + '°' },
+    x:        { input: $('#rX'),     out: $('#oX'),     get: t => Math.round(t.x),          set: (t, v) => (t.x = v),            fmt: v => v },
+    y:        { input: $('#rY'),     out: $('#oY'),     get: t => Math.round(t.y),          set: (t, v) => (t.y = v),            fmt: v => v },
+  };
+  const text = { input: $('#textInput'), font: $('#fontSelect'), color: $('#textColor'), curved: $('#textCurved') };
+  let lastSelected = undefined, lastLayerSig = '', textColorTouched = false;
+
+  function setColor(c) {
+    state.color = c;
+    // until the user picks a text color, keep the default readable on the shirt
+    if (!textColorTouched) text.color.value = isLightShirt(c) ? '#1b1b1f' : '#ffffff';
+    app.update();
+  }
+
+  function setSide(side) {
+    state.side = side;
+    const sel = selectedLayer();
+    if (!sel || sel.side !== side) state.selectedId = state.layers.find(l => l.side === side)?.id ?? null;
+    app.update();
+  }
+
+  async function setMode(mode) {
+    if (mode === '3d') {
+      $('#loading3d').hidden = false;
+      try {
+        await threeRenderer.init();
+        state.mode = '3d';
+        threeRenderer.start();
+      } catch (err) {
+        console.warn('3D unavailable:', err);
+        state.mode = '2d';
+        notice(`3D preview is unavailable (${err.message || 'setup failed'}). Showing the 2D mockup instead.`);
+      } finally {
+        $('#loading3d').hidden = true;
+      }
+    } else {
+      state.mode = '2d';
+      threeRenderer.stop();
+    }
+    $('#view2d').classList.toggle('is-hidden', state.mode !== '2d');
+    $('#view3d').classList.toggle('is-hidden', state.mode !== '3d');
+    $('#stageHint').textContent = state.mode === '2d'
+      ? 'Drag to move · corners to scale · top handle to rotate'
+      : 'Drag to orbit · scroll or pinch to zoom · edit the print in the panel';
+    app.update();
+  }
+
+  function addLayer(layer) {
+    state.layers.push(layer);
+    state.selectedId = layer.id;
+    state.side = layer.side;
+    app.update();
+  }
+  function removeLayer(id) {
+    state.layers = state.layers.filter(l => l.id !== id);
+    if (state.selectedId === id) state.selectedId = state.layers.filter(l => l.side === state.side).at(-1)?.id ?? null;
+    app.update();
+  }
+
+  async function handleFile(file) {
+    if (!file) return;
+    const okType = /^image\/(png|jpeg|svg\+xml|webp)$/.test(file.type) || /\.(png|jpe?g|svg|webp)$/i.test(file.name);
+    if (!okType) return toast('Please choose a PNG, JPG, SVG or WEBP file.');
+    try {
+      let src;
+      if (file.type === 'image/svg+xml' || /\.svg$/i.test(file.name)) {
+        src = normalizeSvg(await readFile(file, 'text'));
+        if (!src) throw new Error('That SVG could not be parsed.');
+      } else {
+        src = await readFile(file); // local data: URL, nothing is uploaded
+      }
+      addLayer(await createImageLayer(src, { name: file.name.replace(/\.[^.]+$/, '') || 'Upload' }));
+      toast('Design added. Drag it into place.');
+    } catch (err) {
+      toast(err.message || 'Could not read that file.');
+    }
+  }
+
+  function applyPreset(name) {
+    const p = PRESETS[name];
+    let l = selectedLayer() || state.layers[0];
+    if (!l) return toast('Add a design first.');
+    state.selectedId = l.id;
+    l.side = p.side;
+    state.side = p.side;
+    Object.assign(l.transform, { x: p.x, y: p.y, scale: p.scale, rotation: p.rotation });
+    app.update();
+  }
+
+  async function reset() {
+    state.layers = [];
+    Object.assign(state, { color: '#ffffff', side: 'front', selectedId: null, markup: 8 });
+    state.print = { opacity: 1, look: 'normal' };
+    $('#markup').value = 8;
+    addLayer(await createImageLayer(svgToDataURL(DEFAULT_DESIGN), { name: 'Threadly badge', side: 'front' }));
+    toast('Designer reset.');
+  }
+
+  async function download() {
+    try {
+      const url = state.mode === '3d' && threeRenderer.ready ? threeRenderer.exportPNG() : await svgRenderer.exportPNG();
+      downloadDataURL(url, `threadly-mockup-${state.side}.png`);
+    } catch (err) {
+      console.warn(err);
+      toast('This browser blocked the export. Try Chrome or Firefox.');
+    }
+  }
+
+  function publish() {
+    const side = state.layers.some(l => l.side === 'front') ? 'front' : 'back';
+    if (!state.layers.length) return toast('Add a design before publishing.');
+    const c = document.createElement('canvas');
+    c.width = 400; c.height = Math.round((400 * PRINT.h) / PRINT.w);
+    paintPrint(c, side);
+    const title = $('#titleInput').value.trim() || 'Untitled tee';
+    gallery.add({
+      id: uid(), title, creator: 'You', price: BASE_PRICE + state.markup, likes: 0, color: state.color,
+      src: c.toDataURL('image/png'), box: PRINT, fill: true,
+    }, true);
+    toast(`“${title}” is live on the marketplace!`);
+  }
+
+  function renderLayerList() {
+    const sig = state.layers.map(l => [l.id, l.name, l.side, l.src.length].join(':')).join('|') + '#' + state.selectedId;
+    if (sig === lastLayerSig) return;
+    lastLayerSig = sig;
+    const list = $('#layerList');
+    if (!state.layers.length) { list.innerHTML = '<li class="empty">No layers yet. Upload an image or add text.</li>'; return; }
+    list.innerHTML = state.layers.map(l => `
+      <li class="${l.id === state.selectedId ? 'is-selected' : ''}">
+        <img class="thumb" src="${l.src}" alt="">
+        <button type="button" class="name" data-select="${l.id}" aria-pressed="${l.id === state.selectedId}">${l.type === 'text' ? 'Aa · ' : ''}${escapeHTML(l.name)}</button>
+        <span class="badge">${l.side}</span>
+        <button type="button" class="del" data-remove="${l.id}" aria-label="Remove layer ${escapeHTML(l.name)}">×</button>
+      </li>`).join('');
+  }
+
+  function sync() {
+    const l = selectedLayer();
+    for (const s of Object.values(sliders)) {
+      s.input.disabled = !l;
+      if (l) { const v = s.get(l.transform); s.input.value = v; s.out.textContent = s.fmt(v); }
+    }
+    $('#transformTarget').textContent = l ? `· ${l.name}` : '· no layer selected';
+    $$('.swatch').forEach(b => b.setAttribute('aria-pressed', b.dataset.color === state.color));
+    $$('[data-side]').forEach(b => b.setAttribute('aria-pressed', b.dataset.side === state.side));
+    $$('[data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === state.mode));
+    $$('[data-look]').forEach(b => b.setAttribute('aria-pressed', b.dataset.look === state.print.look));
+    $('#rOpacity').value = Math.round(state.print.opacity * 100);
+    $('#oOpacity').textContent = Math.round(state.print.opacity * 100) + '%';
+    $('#markupOut').textContent = '$' + state.markup;
+    $('#retail').textContent = money(BASE_PRICE + state.markup);
+    $('#earnings').textContent = money(state.markup);
+    if (state.selectedId !== lastSelected) { // load the selected text layer into the text inputs
+      lastSelected = state.selectedId;
+      const isText = l?.type === 'text';
+      if (isText) {
+        text.input.value = l.text; text.font.value = l.font; text.color.value = l.color; text.curved.checked = l.curved;
+      }
+      $('#textHint').textContent = isText ? 'Editing the selected text layer live.' : 'Select a text layer to edit it live.';
+    }
+    renderLayerList();
+  }
+
+  function init() {
+    $('#swatches').innerHTML = SWATCHES.map(([n, c]) =>
+      `<button type="button" class="swatch" style="--c:${c}" data-color="${c}" aria-label="${n}" title="${n}" aria-pressed="false"></button>`).join('') +
+      '<label class="color-custom" title="Custom color"><span class="sr-only">Custom shirt color</span><input type="color" id="customColor" value="#5b47ff"></label>';
+    $('#swatches').addEventListener('click', e => { const b = e.target.closest('[data-color]'); if (b) setColor(b.dataset.color); });
+    $('#customColor').addEventListener('input', e => setColor(e.target.value));
+
+    text.color.addEventListener('input', () => (textColorTouched = true));
+    text.font.innerHTML = FONTS.map(f => `<option value="${f.name}">${f.name}</option>`).join('');
+
+    // delegated buttons
+    document.addEventListener('click', e => {
+      const t = e.target.closest('[data-side],[data-mode],[data-look],[data-preset],[data-select],[data-remove]');
+      if (!t) return;
+      if (t.dataset.side) setSide(t.dataset.side);
+      else if (t.dataset.mode) setMode(t.dataset.mode);
+      else if (t.dataset.look) { state.print.look = t.dataset.look; app.update(); }
+      else if (t.dataset.preset) applyPreset(t.dataset.preset);
+      else if (t.dataset.select) {
+        const l = state.layers.find(x => x.id === t.dataset.select);
+        if (l) { state.selectedId = l.id; state.side = l.side; app.update(); }
+      } else if (t.dataset.remove) removeLayer(t.dataset.remove);
+    });
+
+    for (const s of Object.values(sliders)) {
+      s.input.addEventListener('input', () => {
+        const l = selectedLayer();
+        if (!l) return;
+        s.set(l.transform, Number(s.input.value));
+        app.update();
+      });
+    }
+    $('#rOpacity').addEventListener('input', e => { state.print.opacity = e.target.value / 100; app.update(); });
+    $('#markup').addEventListener('input', e => { state.markup = Number(e.target.value); app.update(); });
+
+    // upload: input + drag-and-drop (the whole stage also accepts drops)
+    $('#fileInput').addEventListener('change', e => { handleFile(e.target.files[0]); e.target.value = ''; });
+    for (const zone of [$('#dropzone'), $('#stage')]) {
+      zone.addEventListener('dragover', e => { e.preventDefault(); $('#dropzone').classList.add('is-over'); });
+      zone.addEventListener('dragleave', () => $('#dropzone').classList.remove('is-over'));
+      zone.addEventListener('drop', e => {
+        e.preventDefault();
+        $('#dropzone').classList.remove('is-over');
+        handleFile(e.dataTransfer.files[0]);
+      });
+    }
+
+    // text layers
+    $('#addText').addEventListener('click', async () => {
+      if (!text.input.value.trim()) return toast('Type some text first.');
+      addLayer(await createTextLayer({ text: text.input.value, font: text.font.value, color: text.color.value, curved: text.curved.checked }));
+    });
+    const editText = () => {
+      const l = selectedLayer();
+      if (l?.type !== 'text') return;
+      Object.assign(l, { text: text.input.value, font: text.font.value, color: text.color.value, curved: text.curved.checked });
+      refreshTextLayer(l);
+    };
+    for (const k of ['input', 'font', 'color', 'curved']) text[k].addEventListener(k === 'curved' || k === 'font' ? 'change' : 'input', editText);
+
+    // optional GLB model
+    $('#glbInput').addEventListener('change', async e => {
+      const file = e.target.files[0];
+      e.target.value = '';
+      if (!file) return;
+      try {
+        await setMode('3d');
+        if (state.mode !== '3d') return;
+        await threeRenderer.loadGLB(file);
+        toast('Model loaded. The print is projected onto it.');
+      } catch (err) {
+        console.warn(err);
+        toast('Could not load that model: ' + (err.message || 'unknown error'));
+      }
+    });
+    $('#glbReset').addEventListener('click', () => threeRenderer.resetModel());
+
+    $('#resetBtn').addEventListener('click', reset);
+    $('#downloadBtn').addEventListener('click', download);
+    $('#publishBtn').addEventListener('click', publish);
+    $('#signIn').addEventListener('click', () => toast('Accounts are coming soon. This is an MVP demo.'));
+
+    // theme
+    const applyTheme = t => {
+      document.documentElement.dataset.theme = t;
+      $('#themeToggle').textContent = t === 'dark' ? '☀' : '☾';
+      $('#themeToggle').setAttribute('aria-label', t === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
+    };
+    let saved = 'light';
+    try { saved = localStorage.getItem('threadly-theme') || 'light'; } catch { /* storage blocked */ }
+    applyTheme(saved);
+    $('#themeToggle').addEventListener('click', () => {
+      const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+      applyTheme(next);
+      try { localStorage.setItem('threadly-theme', next); } catch { /* ignore */ }
+    });
+  }
+
+  return { init, sync, removeLayer, addLayer, setSide };
+})();
+
+/* =====================================================================
+   gallery: community cards; "Try it on" loads a design into the designer
+   ===================================================================== */
+const gallery = (() => {
+  const grid = $('#galleryGrid');
+  const items = new Map();
+  const fmtLikes = n => (n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : String(n));
+
+  function miniShirt(d) {
+    const b = d.box || { x: 172, y: 128, w: 156, h: 156 };
+    const blend = isLightShirt(d.color) ? ' style="mix-blend-mode:multiply"' : '';
+    const neck = 'M180,36 C212,20 288,20 320,36 C295,78 205,78 180,36Z';
+    return `<svg viewBox="0 0 500 560" role="img" aria-label="${escapeHTML(d.title)} printed on a t-shirt">
+      <path d="${neck}" fill="${d.color}"/><path d="${neck}" fill="#000" opacity=".3"/>
+      <path d="${SHIRT_PATH}" fill="${d.color}"/>
+      <image href="${d.src}" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" preserveAspectRatio="xMidYMid meet"${blend}/>
+      <path d="${SHIRT_PATH}" fill="url(#miniShade)"/>
+      <path d="M181,37 C206,79 294,79 319,37" fill="none" stroke="#000" stroke-opacity=".14" stroke-width="12" stroke-linecap="round"/>
+      <path d="${SHIRT_PATH}" fill="none" stroke="#000" stroke-opacity=".14" stroke-width="3"/>
+    </svg>`;
+  }
+
+  function add(d, prepend = false) {
+    items.set(d.id, d);
+    const card = document.createElement('article');
+    card.className = 'card design-card' + (prepend ? ' is-new' : '');
+    card.innerHTML = `
+      <div class="card-thumb">${miniShirt(d)}</div>
+      <div class="card-body">
+        <h3 class="card-title">${escapeHTML(d.title)}</h3>
+        <div class="card-meta"><span>by ${escapeHTML(d.creator)}</span><span class="card-price">${money(d.price)}</span></div>
+        <div class="card-actions">
+          <button type="button" class="btn btn-sm btn-primary" data-try="${d.id}">Try it on</button>
+          <button type="button" class="like" data-like="${d.id}" aria-pressed="false" aria-label="Like ${escapeHTML(d.title)}"><span aria-hidden="true">♥</span><span class="like-n">${fmtLikes(d.likes)}</span></button>
+        </div>
+      </div>`;
+    prepend ? grid.prepend(card) : grid.append(card);
+  }
+
+  async function tryOn(d) {
+    // swap out existing front image layers, keep text layers
+    state.layers = state.layers.filter(l => !(l.type === 'image' && l.side === 'front'));
+    const layer = await createImageLayer(d.src, { name: d.title, side: 'front', fill: !!d.fill });
+    state.color = d.color;
+    controls.addLayer(layer);
+    $('#designer').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    toast(`Trying on “${d.title}”`);
+  }
+
+  grid.addEventListener('click', e => {
+    const tryBtn = e.target.closest('[data-try]');
+    if (tryBtn) return tryOn(items.get(tryBtn.dataset.try));
+    const likeBtn = e.target.closest('[data-like]');
+    if (likeBtn) {
+      const d = items.get(likeBtn.dataset.like);
+      const liked = likeBtn.getAttribute('aria-pressed') !== 'true';
+      d.likes += liked ? 1 : -1;
+      likeBtn.setAttribute('aria-pressed', liked);
+      likeBtn.querySelector('.like-n').textContent = fmtLikes(d.likes);
+    }
+  });
+
+  function init() { COMMUNITY.forEach(d => add(d)); }
+  return { init, add };
+})();
+
+/* =====================================================================
+   boot
+   ===================================================================== */
+controls.init();
+gallery.init();
+app.update();
+createImageLayer(svgToDataURL(DEFAULT_DESIGN), { name: 'Threadly badge', side: 'front' })
+  .then(layer => controls.addLayer(layer));
+</script>
+</body>
+</html>
