@@ -1,0 +1,261 @@
+/* OpenSites: injected into Google search pages.
+ * Every class is prefixed with "opensites-". Selectors are doubled
+ * (.a.a) to beat Google's own rules such as `cite span` or `h3 span`
+ * without needing !important everywhere. */
+
+.opensites-badge.opensites-badge {
+  --opensites-ok: #188038;
+  --opensites-blocked: #d93025;
+  --opensites-slow: #e37400;
+  --opensites-muted: #9aa0a6;
+  --opensites-on: #ffffff;
+  --opensites-focus: #1a73e8;
+
+  box-sizing: content-box;
+  display: inline-block;
+  position: relative;
+  width: 16px;
+  height: 16px;
+  margin: 0 6px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--opensites-muted);
+  font-size: 0;
+  line-height: 0;
+  vertical-align: -3px;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+  transition: transform 120ms ease;
+}
+
+/* After a title (no domain line): space on the left instead. */
+.opensites-badge.opensites-badge[data-slot="title"],
+.opensites-badge.opensites-badge[data-slot="inline"] {
+  margin: 0 0 0 6px;
+  vertical-align: middle;
+}
+
+.opensites-badge.opensites-badge[data-slot="title"] {
+  margin-left: 8px;
+  vertical-align: 1px;
+}
+
+.opensites-badge.opensites-badge:hover {
+  transform: scale(1.15);
+}
+
+.opensites-badge.opensites-badge:focus {
+  outline: none;
+}
+
+.opensites-badge.opensites-badge:focus-visible {
+  outline: 2px solid var(--opensites-focus);
+  outline-offset: 2px;
+}
+
+.opensites-badge.opensites-badge > svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* States */
+.opensites-badge.opensites-ok { color: var(--opensites-ok); }
+.opensites-badge.opensites-blocked { color: var(--opensites-blocked); }
+.opensites-badge.opensites-slow { color: var(--opensites-slow); }
+.opensites-badge.opensites-checking,
+.opensites-badge.opensites-unknown { color: var(--opensites-muted); }
+
+/* SVG parts */
+.opensites-badge .opensites-disc { fill: currentColor; stroke: none; }
+.opensites-badge .opensites-mark {
+  fill: none;
+  stroke: var(--opensites-on);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.opensites-badge .opensites-dot { fill: var(--opensites-on); stroke: none; }
+.opensites-badge .opensites-track {
+  fill: none;
+  stroke: currentColor;
+  stroke-opacity: 0.3;
+  stroke-width: 2;
+}
+.opensites-badge .opensites-arc {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.opensites-badge.opensites-checking > svg {
+  transform-origin: 50% 50%;
+  animation: opensites-spin 0.8s linear infinite;
+}
+
+.opensites-badge.opensites-ok > svg,
+.opensites-badge.opensites-blocked > svg,
+.opensites-badge.opensites-slow > svg,
+.opensites-badge.opensites-unknown > svg {
+  animation: opensites-pop 180ms ease-out;
+}
+
+@keyframes opensites-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes opensites-pop {
+  from { transform: scale(0.6); opacity: 0.4; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+@keyframes opensites-pulse {
+  50% { opacity: 0.35; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .opensites-badge.opensites-badge { transition: none; }
+  .opensites-badge.opensites-checking > svg { animation: opensites-pulse 1.4s ease-in-out infinite; }
+  .opensites-badge.opensites-ok > svg,
+  .opensites-badge.opensites-blocked > svg,
+  .opensites-badge.opensites-slow > svg,
+  .opensites-badge.opensites-unknown > svg { animation: none; }
+}
+
+/* Google's dark theme (detected from the page background, see content.js) */
+html.opensites-dark .opensites-badge.opensites-badge {
+  --opensites-ok: #81c995;
+  --opensites-blocked: #f28b82;
+  --opensites-slow: #fdd663;
+  --opensites-muted: #9aa0a6;
+  --opensites-on: #202124;
+  --opensites-focus: #8ab4f8;
+}
+
+/* ---------------------------------------------------------------------- */
+/* Tooltip                                                                */
+/* ---------------------------------------------------------------------- */
+
+.opensites-tooltip.opensites-tooltip {
+  --opensites-tt-bg: #ffffff;
+  --opensites-tt-fg: #202124;
+  --opensites-tt-muted: #5f6368;
+  --opensites-tt-border: rgba(60, 64, 67, 0.15);
+  --opensites-tt-tag: #e8eaed;
+  --opensites-ok: #188038;
+  --opensites-blocked: #d93025;
+  --opensites-slow: #e37400;
+  --opensites-unknown: #9aa0a6;
+
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 2147483647;
+  box-sizing: border-box;
+  min-width: 180px;
+  max-width: 320px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--opensites-tt-border);
+  border-radius: 8px;
+  background: var(--opensites-tt-bg);
+  color: var(--opensites-tt-fg);
+  box-shadow: 0 1px 2px rgba(60, 64, 67, 0.3), 0 2px 8px 2px rgba(60, 64, 67, 0.15);
+  font: 13px/1.45 Arial, "Helvetica Neue", Helvetica, sans-serif;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(-3px);
+  transition: opacity 120ms ease, transform 120ms ease, visibility 0s linear 120ms;
+}
+
+.opensites-tooltip.opensites-visible {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+  transition: opacity 120ms ease, transform 120ms ease, visibility 0s;
+}
+
+.opensites-tooltip .opensites-tt-host {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+  font-weight: bold;
+  font-size: 14px;
+}
+
+.opensites-tooltip .opensites-tt-tag {
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--opensites-tt-tag);
+  color: var(--opensites-tt-muted);
+  font-size: 11px;
+  font-weight: normal;
+  line-height: 16px;
+}
+
+.opensites-tooltip .opensites-tt-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: bold;
+}
+
+.opensites-tooltip .opensites-tt-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--opensites-unknown);
+}
+
+.opensites-tooltip .opensites-tt-ok { color: var(--opensites-ok); }
+.opensites-tooltip .opensites-tt-blocked { color: var(--opensites-blocked); }
+.opensites-tooltip .opensites-tt-slow { color: var(--opensites-slow); }
+.opensites-tooltip .opensites-tt-checking,
+.opensites-tooltip .opensites-tt-unknown { color: var(--opensites-tt-muted); }
+.opensites-tooltip .opensites-tt-ok .opensites-tt-dot { background: var(--opensites-ok); }
+.opensites-tooltip .opensites-tt-blocked .opensites-tt-dot { background: var(--opensites-blocked); }
+.opensites-tooltip .opensites-tt-slow .opensites-tt-dot { background: var(--opensites-slow); }
+
+.opensites-tooltip .opensites-tt-reason {
+  margin-top: 2px;
+}
+
+.opensites-tooltip .opensites-tt-muted {
+  margin-top: 2px;
+  color: var(--opensites-tt-muted);
+}
+
+.opensites-tooltip .opensites-tt-hint {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--opensites-tt-border);
+  color: var(--opensites-tt-muted);
+  font-size: 12px;
+}
+
+html.opensites-dark .opensites-tooltip.opensites-tooltip {
+  --opensites-tt-bg: #303134;
+  --opensites-tt-fg: #e8eaed;
+  --opensites-tt-muted: #9aa0a6;
+  --opensites-tt-border: rgba(232, 234, 237, 0.12);
+  --opensites-tt-tag: #3c4043;
+  --opensites-ok: #81c995;
+  --opensites-blocked: #f28b82;
+  --opensites-slow: #fdd663;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+}

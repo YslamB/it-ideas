@@ -1,0 +1,108 @@
+{
+  "manifest_version": 3,
+  "name": "OpenSites",
+  "version": "0.1.0",
+  "description": "Shows which Google search results actually open on your network, before you click.",
+  "minimum_chrome_version": "110",
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "*://www.google.com/search*",
+        "*://google.com/search*",
+        "*://www.google.tm/search*",
+        "*://google.tm/search*",
+        "*://www.google.ru/search*",
+        "*://google.ru/search*",
+        "*://www.google.com.tr/search*",
+        "*://google.com.tr/search*",
+        "*://www.google.co.uk/search*",
+        "*://google.co.uk/search*",
+        "*://www.google.de/search*",
+        "*://google.de/search*",
+        "*://www.google.kz/search*",
+        "*://google.kz/search*",
+        "*://www.google.az/search*",
+        "*://google.az/search*",
+        "*://www.google.by/search*",
+        "*://google.by/search*",
+        "*://www.google.com.ua/search*",
+        "*://google.com.ua/search*",
+        "*://www.google.co.uz/search*",
+        "*://google.co.uz/search*",
+        "*://www.google.kg/search*",
+        "*://google.kg/search*",
+        "*://www.google.com.tj/search*",
+        "*://google.com.tj/search*",
+        "*://www.google.am/search*",
+        "*://google.am/search*",
+        "*://www.google.ge/search*",
+        "*://google.ge/search*",
+        "*://www.google.md/search*",
+        "*://google.md/search*",
+        "*://www.google.ae/search*",
+        "*://google.ae/search*",
+        "*://www.google.com.sa/search*",
+        "*://google.com.sa/search*",
+        "*://www.google.com.eg/search*",
+        "*://google.com.eg/search*",
+        "*://www.google.iq/search*",
+        "*://google.iq/search*",
+        "*://www.google.com.pk/search*",
+        "*://google.com.pk/search*",
+        "*://www.google.co.in/search*",
+        "*://google.co.in/search*",
+        "*://www.google.co.id/search*",
+        "*://google.co.id/search*",
+        "*://www.google.fr/search*",
+        "*://google.fr/search*",
+        "*://www.google.es/search*",
+        "*://google.es/search*",
+        "*://www.google.it/search*",
+        "*://google.it/search*",
+        "*://www.google.pl/search*",
+        "*://google.pl/search*",
+        "*://www.google.nl/search*",
+        "*://google.nl/search*",
+        "*://www.google.ca/search*",
+        "*://google.ca/search*",
+        "*://www.google.com.au/search*",
+        "*://google.com.au/search*",
+        "*://www.google.com.br/search*",
+        "*://google.com.br/search*",
+        "*://www.google.com.mx/search*",
+        "*://google.com.mx/search*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "css": [
+        "content.css"
+      ],
+      "run_at": "document_end"
+    }
+  ],
+  "action": {
+    "default_title": "OpenSites",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}

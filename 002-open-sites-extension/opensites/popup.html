@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="color-scheme" content="light dark" />
+    <title>OpenSites</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="header">
+      <div class="brand">
+        <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="8" class="logo-bg" />
+          <path d="M9.5 16.5l4.4 4.4 8.6-9.3" class="logo-mark" />
+        </svg>
+        <div>
+          <h1>OpenSites</h1>
+          <p class="tagline">Know what opens before you click</p>
+        </div>
+      </div>
+      <label class="switch" title="Enable or disable OpenSites">
+        <input type="checkbox" id="enabled" role="switch" />
+        <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+        <span class="sr-only">Enable OpenSites</span>
+      </label>
+    </header>
+
+    <section class="card stats" aria-live="polite">
+      <div class="stats-grid">
+        <div class="stat stat-ok"><strong id="statOpen">–</strong><span>open</span></div>
+        <div class="stat stat-blocked"><strong id="statBlocked">–</strong><span>blocked</span></div>
+        <div class="stat stat-slow" id="statSlowWrap"><strong id="statSlow">–</strong><span>slow</span></div>
+      </div>
+      <p class="stats-line" id="statsLine">Loading…</p>
+    </section>
+
+    <form id="settings" class="card form" autocomplete="off" novalidate>
+      <h2>Checks</h2>
+      <label class="row">
+        <span class="row-label">Timeout</span>
+        <span class="number"><input type="number" id="timeoutSec" step="0.5" inputmode="decimal" /><span>sec</span></span>
+      </label>
+      <label class="row">
+        <span class="row-label">Mark as slow after</span>
+        <span class="number"><input type="number" id="slowSec" step="0.5" inputmode="decimal" /><span>sec</span></span>
+      </label>
+      <label class="row">
+        <span class="row-label">Show the yellow “slow” state</span>
+        <input type="checkbox" id="showSlow" class="check" />
+      </label>
+
+      <h2>Cache</h2>
+      <label class="row">
+        <span class="row-label">Keep <span class="dot dot-ok"></span>open results for</span>
+        <span class="number"><input type="number" id="ttlOkMin" step="1" inputmode="numeric" /><span>min</span></span>
+      </label>
+      <label class="row">
+        <span class="row-label">Keep <span class="dot dot-blocked"></span>blocked results for</span>
+        <span class="number"><input type="number" id="ttlBlockedMin" step="1" inputmode="numeric" /><span>min</span></span>
+      </label>
+
+      <h2><label for="blockPageHosts">Block-page hosts</label></h2>
+      <textarea
+        id="blockPageHosts"
+        rows="3"
+        spellcheck="false"
+        placeholder="blocked.your-isp.example"
+        aria-describedby="blockHint"
+      ></textarea>
+      <p class="hint" id="blockHint">
+        One host per line. If a site redirects to one of these (your ISP's “this site is blocked” page), it is marked
+        blocked. Subdomains match too.
+      </p>
+    </form>
+
+    <div class="actions">
+      <button type="button" id="clearCache" class="button">Clear cache</button>
+      <button type="button" id="resetDefaults" class="button button-quiet">Reset to defaults</button>
+      <span class="save-state" id="saveState" aria-live="polite"></span>
+    </div>
+
+    <p class="note">
+      If you use a VPN, results show what works through your VPN, not your normal connection.
+    </p>
+
+    <script src="popup.js"></script>
+  </body>
+</html>
