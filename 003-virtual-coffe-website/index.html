@@ -1,0 +1,2077 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Brewnote · Send a coffee, warm a heart</title>
+<meta name="description" content="Make a virtual coffee, decorate it, and send it to someone as a tiny gift.">
+<meta name="theme-color" content="#f7efe3">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='M9 19h26v9a11 11 0 0 1-11 11h-4A11 11 0 0 1 9 28z' fill='%23f1a98a' stroke='%233b2a20' stroke-width='3'/%3E%3Cpath d='M35 22h2.5a4.5 4.5 0 0 1 0 9H34' fill='none' stroke='%233b2a20' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap">
+<script>
+  // Set the theme before first paint so there is no light/dark flash.
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem('brewnote:theme'); } catch (e) {}
+    if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.dataset.theme = t;
+  })();
+</script>
+<style>
+:root {
+  --hdr: 64px;
+  --bg: #f7efe3; --bg-2: #efe3d0; --card: #fffaf3; --card-2: #fbf2e6; --paper: #fffdf7;
+  --ink: #3b2a20; --ink-2: #634b3c; --muted: #7a6353; --line: #eadbc6;
+  --mocha: #6b4430; --mocha-ink: #fffaf3; --caramel: #c07f43; --latte: #e3c4a2;
+  --accent: #f1a98a; --accent-soft: color-mix(in srgb, var(--accent) 24%, var(--card));
+  --focus: #d0663e;
+  --shadow-sm: 0 2px 8px -3px rgba(80, 45, 20, .22);
+  --shadow: 0 22px 44px -24px rgba(80, 45, 20, .5), 0 2px 10px -5px rgba(80, 45, 20, .16);
+  --display: 'Fredoka', 'Baloo 2', ui-rounded, 'Arial Rounded MT Bold', system-ui, sans-serif;
+  --body: 'Nunito', ui-rounded, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --hand: 'Caveat', 'Patrick Hand', 'Bradley Hand', 'Comic Sans MS', cursive;
+  --mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
+  --spring: cubic-bezier(.34, 1.56, .64, 1);
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .36 0 0 0 0 .22 0 0 0 0 .12 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --bg: #1b130f; --bg-2: #241914; --card: #2a1f19; --card-2: #33261f; --paper: #fdf8ee;
+  --ink: #f6eadb; --ink-2: #dcc6b0; --muted: #b39b86; --line: #47362b;
+  --mocha: #e9bb8b; --mocha-ink: #2a1a10; --caramel: #e2a96c; --latte: #8a6a50;
+  --focus: #ffb48c;
+  --shadow-sm: 0 2px 8px -3px rgba(0, 0, 0, .5);
+  --shadow: 0 22px 44px -24px rgba(0, 0, 0, .8), 0 2px 10px -5px rgba(0, 0, 0, .5);
+  color-scheme: dark;
+}
+body[data-mood="cheer"] { --accent: #f6c75b; }
+body[data-mood="thanks"] { --accent: #93cfb1; }
+body[data-mood="birthday"] { --accent: #c4a5ef; }
+body[data-mood="morning"] { --accent: #f7b267; }
+body[data-mood="sorry"] { --accent: #a7c1ea; }
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; min-height: 100dvh; font: 16px/1.45 var(--body); color: var(--ink);
+  background: var(--grain), radial-gradient(1200px 600px at 15% -10%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 60%), var(--bg);
+  -webkit-font-smoothing: antialiased; transition: background-color .4s;
+}
+button, input, textarea { font: inherit; color: inherit; }
+button { -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+h1, h2, h3 { font-family: var(--display); font-weight: 600; line-height: 1.12; margin: 0; }
+
+/* ---------- header ---------- */
+.topbar { height: var(--hdr); display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 24px; padding-top: env(safe-area-inset-top); }
+.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); min-width: 0; border-radius: 14px; }
+.logo { width: 40px; height: 40px; flex: none; overflow: visible; }
+.logo-steam path { animation: logoSteam 2.6s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+.logo-steam path:nth-child(2) { animation-delay: -1.3s; }
+@keyframes logoSteam { 0% { opacity: 0; transform: translateY(4px) scaleY(.7); } 40% { opacity: .9; } 100% { opacity: 0; transform: translateY(-5px); } }
+.brand-name { font: 700 24px/1 var(--display); letter-spacing: -.01em; }
+.tagline { font-size: 14px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.top-actions { display: flex; gap: 8px; }
+.icon-btn { width: 44px; height: 44px; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: pointer; background: var(--card); box-shadow: var(--shadow-sm), inset 0 0 0 1.5px var(--line); transition: transform .25s var(--spring); }
+.icon-btn:hover { transform: translateY(-1px) rotate(-6deg); }
+.icon-btn:active { transform: scale(.92); }
+.icon-btn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- buttons ---------- */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 18px; border: 0; border-radius: 999px; cursor: pointer; font-weight: 800; font-size: 15px; line-height: 1.1; text-decoration: none; background: var(--card-2); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line); transition: transform .25s var(--spring), background-color .2s, box-shadow .2s; }
+.btn:hover { transform: translateY(-2px); }
+.btn:active { transform: scale(.95); }
+.btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+.btn.primary { background: var(--mocha); color: var(--mocha-ink); box-shadow: 0 10px 20px -12px rgba(107, 68, 48, .9); }
+.btn.accent { background: var(--accent); color: #3b2a20; box-shadow: 0 10px 20px -12px color-mix(in srgb, var(--accent) 90%, black); }
+.btn.ghost { background: transparent; }
+.btn.small { min-height: 36px; padding: 6px 12px; font-size: 13px; }
+.btn.wide { width: 100%; }
+
+/* ---------- builder layout ---------- */
+.builder { display: grid; grid-template-columns: minmax(0, 1fr) minmax(360px, 440px); gap: 22px; padding: 4px 24px 24px; height: calc(100dvh - var(--hdr)); }
+.stage { position: relative; min-height: 0; min-width: 0; display: flex; border-radius: 30px; overflow: hidden; box-shadow: var(--shadow); background: var(--bg-2); }
+.scene-box { position: relative; flex: 1; min-width: 0; min-height: 0; }
+.scene-box > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; user-select: none; -webkit-user-select: none; }
+.stage-tools { position: absolute; top: 14px; left: 14px; right: 14px; display: flex; justify-content: space-between; gap: 8px; z-index: 3; pointer-events: none; }
+.stage-tools > * { pointer-events: auto; }
+.glass-btn { background: color-mix(in srgb, var(--card) 84%, transparent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: var(--shadow-sm); }
+.stage-hint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 3; max-width: calc(100% - 28px); padding: 7px 14px; border-radius: 999px; font-size: 13px; font-weight: 700; text-align: center; color: var(--ink-2); background: color-mix(in srgb, var(--card) 86%, transparent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: var(--shadow-sm); pointer-events: none; }
+
+.panel { position: relative; display: flex; flex-direction: column; min-height: 0; background: var(--card); border-radius: 30px; box-shadow: var(--shadow); }
+.sheet-handle { display: none; }
+.panel-top { padding: 18px 20px 0; }
+.progress { height: 7px; border-radius: 9px; background: var(--line); overflow: hidden; }
+.progress > i { display: block; height: 100%; width: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--caramel), var(--accent)); transform-origin: left; transform: scaleX(.14); transition: transform .5s var(--spring); }
+.tabs { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; padding: 12px 10px 4px; }
+.tabs::-webkit-scrollbar { display: none; }
+.tab { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 52px; padding: 6px 2px; border: 0; border-radius: 16px; background: transparent; color: var(--muted); font-weight: 800; font-size: 12px; line-height: 1.1; cursor: pointer; transition: background-color .2s, color .2s; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tab .n { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; background: var(--line); color: var(--ink-2); transition: background-color .2s, transform .3s var(--spring); }
+.tab:hover { color: var(--ink); }
+.tab.done .n { background: color-mix(in srgb, var(--caramel) 30%, var(--card)); color: var(--ink); }
+.tab[aria-selected="true"] { background: var(--accent-soft); color: var(--ink); }
+.tab[aria-selected="true"] .n { background: var(--mocha); color: var(--mocha-ink); transform: scale(1.08); }
+.steps { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 20px 20px; overscroll-behavior: contain; scrollbar-width: thin; }
+.step:not([hidden]) { animation: stepIn .38s ease both; }
+@keyframes stepIn { from { opacity: 0; transform: translateY(10px); } }
+.step:focus { outline: none; }
+.step h2 { font-size: 24px; }
+.step .sub { margin: 4px 0 16px; color: var(--muted); font-size: 14px; }
+fieldset { border: 0; margin: 0 0 18px; padding: 0; min-width: 0; }
+legend, .lbl { display: block; padding: 0; margin: 0 0 10px; font: 700 12px/1 var(--body); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.panel-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 20px 16px; border-top: 1.5px dashed var(--line); }
+.step-count { font-size: 13px; font-weight: 700; color: var(--muted); }
+
+/* option cards (real radio/checkbox inputs, restyled) */
+.opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(102px, 1fr)); gap: 10px; }
+.opts.wide { grid-template-columns: repeat(auto-fill, minmax(122px, 1fr)); }
+.opt { position: relative; display: block; }
+.opt input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; z-index: 1; }
+.opt-card { height: 100%; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 8px 10px; border-radius: 18px; text-align: center; background: var(--card-2); box-shadow: inset 0 0 0 1.5px var(--line); transition: transform .3s var(--spring), box-shadow .2s, background-color .2s; }
+.opt:hover .opt-card { transform: translateY(-2px); }
+.opt input:checked + .opt-card { background: var(--accent-soft); box-shadow: inset 0 0 0 2.5px var(--mocha), var(--shadow-sm); }
+.opt input:checked + .opt-card .opt-art { animation: optPop .45s var(--spring); }
+.opt input:focus-visible + .opt-card { outline: 3px solid var(--focus); outline-offset: 2px; }
+@keyframes optPop { 40% { transform: scale(1.12) rotate(-3deg); } }
+.opt-art { width: 72px; height: 72px; display: grid; place-items: center; }
+.opt-art svg { width: 100%; height: 100%; overflow: visible; }
+.opt-name { font-weight: 800; font-size: 13px; line-height: 1.15; }
+.opt-desc { font-size: 11.5px; color: var(--muted); line-height: 1.2; }
+.opts.muted { opacity: .45; }
+.swatches { display: flex; flex-wrap: wrap; gap: 6px; }
+.sw { position: relative; width: 44px; height: 44px; }
+.sw input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; z-index: 1; }
+.sw span { position: absolute; inset: 4px; border-radius: 50%; background: var(--c); box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .08), 0 0 0 1.5px rgba(80, 50, 30, .18); transition: transform .3s var(--spring); }
+.sw input:checked + span { transform: scale(1.12); box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .08), 0 0 0 3px var(--card), 0 0 0 5.5px var(--mocha); }
+.sw input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: 5px; }
+.pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.pill { position: relative; }
+.pill input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; z-index: 1; }
+.pill span { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 16px 8px 10px; border-radius: 999px; font-weight: 800; font-size: 14px; background: var(--card-2); box-shadow: inset 0 0 0 1.5px var(--line); transition: transform .3s var(--spring), box-shadow .2s, background-color .2s; }
+.pill span i { width: 22px; height: 22px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1.5px rgba(80, 50, 30, .2); }
+.pill input:checked + span { background: var(--accent-soft); box-shadow: inset 0 0 0 2.5px var(--mocha); }
+.pill input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: 2px; }
+.pill:hover span { transform: translateY(-2px); }
+
+.sugar-row { display: flex; align-items: center; gap: 14px; }
+input[type="range"] { flex: 1; accent-color: var(--mocha); height: 32px; cursor: pointer; }
+.sugar-out { min-width: 74px; font-weight: 800; text-align: right; }
+.cubes { display: flex; gap: 6px; height: 26px; margin-top: 8px; }
+.cubes i { width: 22px; height: 22px; border-radius: 5px; background: #fffdf8; box-shadow: inset 0 0 0 1.5px #e2d3bf, inset -3px -3px 0 #efe4d4; animation: optPop .45s var(--spring); }
+
+.hint { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 12px 14px; margin: 0 0 14px; border-radius: 16px; font-weight: 700; font-size: 14px; background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 60%, var(--line)); }
+.hint.soft { background: var(--card-2); box-shadow: inset 0 0 0 1.5px var(--line); color: var(--ink-2); }
+.draw-box { margin-top: 16px; display: grid; justify-items: center; gap: 12px; }
+.pad { width: min(100%, 280px); aspect-ratio: 1; touch-action: none; cursor: crosshair; border-radius: 50%; box-shadow: var(--shadow); }
+.draw-tools { display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.ink { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 800; color: var(--muted); }
+.ink-bar { width: 90px; height: 8px; border-radius: 9px; background: var(--line); overflow: hidden; }
+.ink-bar i { display: block; height: 100%; width: 100%; background: #6b3a22; transform-origin: left; transition: transform .3s; }
+
+.st-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.st-count { font-weight: 800; font-size: 14px; }
+.tray { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 8px; user-select: none; -webkit-user-select: none; }
+.tray-item { aspect-ratio: 1; padding: 6px; border: 0; border-radius: 16px; cursor: grab; background: var(--card-2); box-shadow: inset 0 0 0 1.5px var(--line); transition: transform .3s var(--spring); }
+.tray-item:hover { transform: translateY(-3px) rotate(-5deg) scale(1.05); }
+.tray-item:active { transform: scale(.92); }
+.tray-item svg { width: 100%; height: 100%; display: block; overflow: visible; pointer-events: none; }
+.tray.full .tray-item { opacity: .5; }
+.st-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 12px; padding: 10px; border-radius: 16px; background: var(--card-2); box-shadow: inset 0 0 0 1.5px var(--line); }
+.st-tools .lbl { margin: 0 4px 0 4px; }
+.tip { margin: 12px 0 0; font-size: 13px; color: var(--muted); }
+.tip kbd { font: 700 11px var(--mono); padding: 1px 5px; border-radius: 5px; background: var(--card-2); box-shadow: inset 0 0 0 1px var(--line); }
+
+.field { display: block; margin-bottom: 14px; }
+.field > span { display: flex; justify-content: space-between; margin-bottom: 6px; font-weight: 800; font-size: 14px; }
+.field > span small { font-weight: 700; color: var(--muted); }
+.field input, .field textarea { width: 100%; padding: 12px 14px; border: 0; border-radius: 14px; background: var(--card-2); box-shadow: inset 0 0 0 1.5px var(--line); transition: box-shadow .2s; }
+.field input:focus, .field textarea:focus { outline: none; box-shadow: inset 0 0 0 2.5px var(--mocha); }
+.field textarea { min-height: 96px; resize: vertical; font: 600 24px/1.15 var(--hand); }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.count.warn { color: var(--focus); }
+.drag-ghost { position: fixed; left: 0; top: 0; width: 78px; height: 78px; pointer-events: none; z-index: 100; filter: drop-shadow(0 10px 12px rgba(60, 30, 10, .3)); }
+.drag-ghost svg { width: 100%; height: 100%; overflow: visible; }
+
+/* ---------- scene SVG animation helpers ---------- */
+/* A CSS transform replaces an SVG element's own transform attribute, so animations always target inner wrapper <g>s. */
+.cup-anim, .tp-anim, .anim-deco, .bag-anim, .bag-flap-anim, .fall, .mm { transform-box: fill-box; transform-origin: 50% 100%; }
+.st-anim, .pop { transform-box: fill-box; transform-origin: 50% 50%; }
+.steam path { animation: steam 3.6s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+.steam path:nth-child(2) { animation-delay: -1.2s; }
+.steam path:nth-child(3) { animation-delay: -2.4s; }
+@keyframes steam { 0% { opacity: 0; transform: translateY(14px) scaleY(.75); } 35% { opacity: .85; } 100% { opacity: 0; transform: translateY(-26px) scaleY(1.08); } }
+.steam { transition: opacity .9s; }
+.kw-eye { animation: blink 5s infinite; transform-box: fill-box; transform-origin: 50% 50%; }
+@keyframes blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
+.sticker { cursor: grab; outline: none; }
+.sticker:hover .st-anim { animation: wiggle .6s ease; }
+@keyframes wiggle { 30% { transform: rotate(-7deg) scale(1.05); } 65% { transform: rotate(5deg) scale(1.05); } }
+.bag-anim { animation: bagWobble 2.6s ease-in-out infinite; }
+@keyframes bagWobble { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-2.2deg); } 75% { transform: rotate(2.2deg); } }
+svg.is-bagged .cup-layer, svg.is-bagged .stickers, svg.is-bagged .steam, svg.hide-stickers .stickers, svg.no-steam .steam { opacity: 0; }
+.sel-box { fill: none; stroke: var(--mocha); stroke-width: 1.6; stroke-dasharray: 5 4; }
+.h-vis { fill: var(--card); stroke: var(--mocha); stroke-width: 2; }
+.h-hit { fill: transparent; }
+.h-ico { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.h-rot { cursor: nwse-resize; }
+.h-del { cursor: pointer; }
+.h-del .h-vis { fill: #ff8fa3; stroke: #fff; }
+.h-del .h-ico { stroke: #fff; }
+
+/* ---------- result ---------- */
+.result-wrap { max-width: 1140px; margin: 0 auto; padding: 6px 24px 56px; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(300px, .85fr); gap: 28px; align-items: start; }
+.cafe-card { position: relative; padding: 22px 22px 28px; border-radius: 34px; background: var(--card); box-shadow: var(--shadow); }
+.cafe-card::before { content: ''; position: absolute; inset: 9px; border-radius: 27px; border: 1.5px dashed var(--line); pointer-events: none; }
+.card-head { position: relative; text-align: center; padding: 4px 10px 0; }
+.eyebrow { margin: 0 0 6px; font: 800 12px/1 var(--body); letter-spacing: .16em; text-transform: uppercase; color: var(--caramel); }
+.card-head h1 { font-size: clamp(26px, 3.4vw, 36px); }
+.fromto { margin: 8px 0 0; color: var(--muted); font-weight: 700; }
+.res-stage { position: relative; margin-top: 16px; aspect-ratio: 1; border-radius: 26px; overflow: hidden; background: var(--bg-2); box-shadow: inset 0 0 0 1.5px var(--line); }
+.res-stage .scene-box { position: absolute; inset: 0; }
+.res-stage.can-sip .scene-box { cursor: pointer; }
+.bag-btn { position: absolute; inset: 0; z-index: 2; width: 100%; border: 0; border-radius: inherit; background: transparent; cursor: pointer; }
+.bag-btn:focus-visible { outline-offset: -6px; }
+.tap-hint { position: absolute; left: 50%; bottom: 6%; transform: translateX(-50%); padding: 9px 18px; border-radius: 999px; font-weight: 800; color: #3b2a20; background: #fffaf2; box-shadow: var(--shadow-sm); white-space: nowrap; animation: hintPulse 1.8s ease-in-out infinite; }
+@keyframes hintPulse { 50% { transform: translateX(-50%) scale(1.06); } }
+.skip-btn { position: absolute; top: 12px; right: 12px; z-index: 3; }
+.slurp { position: absolute; left: 56%; top: 16%; z-index: 2; padding: 6px 14px; border-radius: 18px 18px 18px 4px; font: 700 26px/1 var(--hand); color: #3b2a20; background: #fffaf2; box-shadow: var(--shadow-sm); opacity: 0; pointer-events: none; }
+.empty-msg { position: absolute; inset: auto 14px 14px; z-index: 3; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 14px 16px; border-radius: 20px; background: color-mix(in srgb, var(--card) 92%, transparent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: var(--shadow); }
+.empty-msg p { margin: 0; font: 700 26px/1.1 var(--hand); }
+.sip-row { position: relative; display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 14px; }
+.sips { display: flex; gap: 5px; }
+.sips i { width: 12px; height: 12px; border-radius: 50%; background: var(--caramel); transition: transform .3s var(--spring), background-color .3s; }
+.sips i.gone { background: var(--line); transform: scale(.7); }
+.note { position: relative; z-index: 2; width: min(94%, 500px); margin: 18px auto 0; padding: 26px 28px 18px; border-radius: 6px; color: #3b2a20; font-family: var(--hand); transform: rotate(-1.4deg); background: repeating-linear-gradient(to bottom, transparent 0 33px, rgba(150, 110, 80, .18) 33px 34px) 0 14px / 100% 100% no-repeat, var(--paper); box-shadow: 0 16px 30px -18px rgba(70, 40, 20, .6), 0 1px 3px rgba(70, 40, 20, .15); }
+.note::before { content: ''; position: absolute; top: -12px; left: 50%; width: 110px; height: 26px; transform: translateX(-50%) rotate(2deg); background: color-mix(in srgb, var(--accent) 55%, rgba(255, 255, 255, .5)); opacity: .8; border-radius: 3px; }
+.note p { margin: 0; }
+.note-to { font-size: 27px; font-weight: 600; }
+.note-msg { position: relative; margin: 4px 0 8px !important; font-size: 30px; font-weight: 600; line-height: 1.12; white-space: pre-wrap; overflow-wrap: anywhere; }
+.note-msg .ghost { color: transparent; }
+.note-msg .typed { position: absolute; inset: 0; }
+.note-msg .typed.typing::after { content: '|'; animation: caret .8s steps(1) infinite; color: var(--caramel); }
+@keyframes caret { 50% { opacity: 0; } }
+.note-from { text-align: right; font-size: 27px; font-weight: 600; }
+#view-result.hide-note .note, #view-result.hide-note .sip-row, #view-result.hide-side .result-side { visibility: hidden; }
+
+.result-side { display: grid; gap: 20px; }
+.receipt { position: relative; padding: 22px 20px 28px; color: #3b2a20; background: #fffdf8; font: 13px/1.55 var(--mono); border-radius: 4px 4px 0 0; box-shadow: 0 14px 24px -18px rgba(70, 40, 20, .6); transform: rotate(.8deg); }
+.receipt::after { content: ''; position: absolute; left: 0; right: 0; bottom: -10px; height: 10px; background: linear-gradient(135deg, #fffdf8 50%, transparent 50%) 0 0 / 14px 10px repeat-x, linear-gradient(-135deg, #fffdf8 50%, transparent 50%) 0 0 / 14px 10px repeat-x; }
+.receipt-inner { padding: 14px 12px; border: 1.5px dashed #d6c1a8; }
+.r-title { text-align: center; font-weight: 800; font-size: 16px; letter-spacing: .12em; }
+.r-center { text-align: center; color: #6c5444; }
+.r-sep { border-top: 1.5px dashed #d6c1a8; margin: 8px 0; }
+.r-row { display: flex; gap: 6px; align-items: baseline; }
+.r-row .l { white-space: pre; overflow: hidden; text-overflow: ellipsis; }
+.r-row .dots { flex: 1; border-bottom: 1.5px dotted #c9b296; transform: translateY(-4px); min-width: 12px; }
+.r-row .r { white-space: nowrap; }
+.r-row.big { font-weight: 800; }
+.barcode { height: 34px; margin: 10px auto 2px; width: 80%; background: repeating-linear-gradient(90deg, #3b2a20 0 2px, transparent 2px 4px, #3b2a20 4px 5px, transparent 5px 8px, #3b2a20 8px 11px, transparent 11px 12px); }
+
+.share-box { padding: 20px; border-radius: 26px; background: var(--card); box-shadow: var(--shadow); }
+.share-box h2 { font-size: 22px; margin-bottom: 12px; }
+.link-row { display: flex; gap: 8px; }
+.link-row input { flex: 1; min-width: 0; padding: 10px 12px; border: 0; border-radius: 14px; font: 12.5px var(--mono); background: var(--card-2); box-shadow: inset 0 0 0 1.5px var(--line); }
+.file-note { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
+.share-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 14px; }
+.share-link { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-height: 64px; padding: 8px 4px; border: 0; border-radius: 16px; cursor: pointer; font-size: 12px; font-weight: 800; text-decoration: none; color: var(--ink); background: var(--card-2); box-shadow: inset 0 0 0 1.5px var(--line); transition: transform .25s var(--spring); }
+.share-link:hover { transform: translateY(-2px); }
+.share-link svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.share-more { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.qr-wrap { display: flex; align-items: center; gap: 14px; margin-top: 16px; padding-top: 16px; border-top: 1.5px dashed var(--line); }
+.qr { width: 116px; height: 116px; flex: none; }
+.qr svg { width: 100%; height: 100%; display: block; border-radius: 12px; }
+.qr-wrap p { margin: 0; font-size: 14px; color: var(--muted); }
+.qr-wrap strong { display: block; color: var(--ink); font-family: var(--display); font-size: 18px; font-weight: 600; }
+.recv-actions { display: grid; gap: 10px; }
+
+/* ---------- spilled ---------- */
+.spilled { min-height: calc(100dvh - var(--hdr)); display: grid; place-items: center; padding: 24px; }
+.spill-card { max-width: 480px; padding: 30px 28px 34px; border-radius: 34px; text-align: center; background: var(--card); box-shadow: var(--shadow); }
+.spill-card svg { width: min(100%, 300px); height: auto; }
+.spill-card h1 { font-size: 32px; margin: 8px 0 8px; }
+.spill-card p { color: var(--muted); margin: 0 0 22px; }
+
+.toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); z-index: 200; transform: translate(-50%, 30px); padding: 12px 20px; border-radius: 999px; font-weight: 800; color: var(--mocha-ink); background: var(--mocha); box-shadow: var(--shadow); opacity: 0; pointer-events: none; transition: opacity .25s, transform .35s var(--spring); max-width: calc(100vw - 32px); text-align: center; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+noscript p { padding: 24px; text-align: center; }
+
+/* ---------- responsive: phones get a bottom sheet ---------- */
+@media (max-width: 820px) {
+  :root { --hdr: 56px; }
+  .topbar { padding: 0 16px; padding-top: env(safe-area-inset-top); }
+  .tagline { display: none; }
+  .logo { width: 34px; height: 34px; }
+  .brand-name { font-size: 21px; }
+  body[data-view="builder"] { overflow: hidden; }
+  .builder { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 42dvh) minmax(0, 1fr); gap: 0; padding: 0; height: calc(100dvh - var(--hdr) - env(safe-area-inset-top)); transition: grid-template-rows .4s var(--spring); }
+  .builder.sheet-up { grid-template-rows: minmax(0, 27dvh) minmax(0, 1fr); }
+  .stage { border-radius: 0; box-shadow: none; }
+  .stage-tools { top: 10px; left: 10px; right: 10px; }
+  .stage-tools .btn { min-height: 38px; padding: 6px 12px; font-size: 13px; }
+  .stage-hint { display: none; }
+  .tab { font-size: 11px; letter-spacing: -.01em; }
+  .panel { margin-top: -22px; border-radius: 26px 26px 0 0; z-index: 4; padding-bottom: env(safe-area-inset-bottom); box-shadow: 0 -12px 30px -18px rgba(60, 30, 10, .45); }
+  .sheet-handle { display: block; position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 88px; height: 22px; border: 0; background: transparent; cursor: pointer; }
+  .sheet-handle::before { content: ''; position: absolute; left: 50%; top: 8px; width: 42px; height: 5px; margin-left: -21px; border-radius: 9px; background: var(--line); }
+  .panel-top { padding: 22px 16px 0; }
+  .tabs { padding: 10px 10px 2px; }
+  .steps { padding: 8px 16px 14px; }
+  .step h2 { font-size: 21px; }
+  .step .sub { margin-bottom: 12px; }
+  .panel-nav { padding: 10px 16px 12px; }
+  .opts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .opts.wide { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .opt-art { width: 60px; height: 60px; }
+  .tray { grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); }
+  .result-wrap { grid-template-columns: minmax(0, 1fr); padding: 4px 14px 40px; gap: 22px; }
+  .cafe-card { padding: 18px 14px 24px; border-radius: 28px; }
+  .note { padding: 22px 20px 14px; }
+  .note-msg { font-size: 27px; }
+}
+@media (max-width: 380px) {
+  .row2 { grid-template-columns: 1fr; }
+  .share-grid { grid-template-columns: repeat(2, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
+}
+</style>
+</head>
+<body data-view="builder" data-mood="cozy">
+<noscript><p>Brewnote needs JavaScript to brew your coffee. ☕</p></noscript>
+
+<!-- Shared defs for small thumbnails (renderer output carries its own, prefixed defs). -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs id="globalDefs"></defs></svg>
+
+<header class="topbar">
+  <a class="brand" href="#" id="homeLink" aria-label="Brewnote, start a new coffee">
+    <svg class="logo" viewBox="0 0 48 48" aria-hidden="true">
+      <g class="logo-steam" fill="none" stroke="var(--caramel)" stroke-width="2.6" stroke-linecap="round"><path d="M18 15c-3-3 3-5 0-9"/><path d="M26 15c-3-3 3-5 0-9"/></g>
+      <path d="M35 22h2.5a4.5 4.5 0 0 1 0 9H34" fill="none" stroke="var(--ink)" stroke-width="2.6"/>
+      <path d="M9 19h26v9a11 11 0 0 1-11 11h-4A11 11 0 0 1 9 28z" fill="var(--accent)" stroke="var(--ink)" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M22 33c-4-2.6-5.4-4.8-4.6-6.6.7-1.5 2.9-1.6 4.6.2 1.7-1.8 3.9-1.7 4.6-.2.8 1.8-.6 4-4.6 6.6z" fill="#fffaf2"/>
+    </svg>
+    <span class="brand-name">Brewnote</span>
+    <span class="tagline">Send a coffee, warm a heart</span>
+  </a>
+  <div class="top-actions">
+    <button class="icon-btn" id="soundBtn" type="button" aria-pressed="false" aria-label="Sound effects"></button>
+    <button class="icon-btn" id="themeBtn" type="button" aria-pressed="false" aria-label="Night café theme"></button>
+  </div>
+</header>
+
+<main>
+  <!-- ===== View 1: builder ===== -->
+  <section id="view-builder" class="view builder" aria-label="Make a coffee">
+    <div class="stage" id="stage">
+      <div class="stage-tools">
+        <button class="btn glass-btn" id="surpriseBtn" type="button">Surprise me 🎲</button>
+        <button class="btn glass-btn" id="resetBtn" type="button">Start over</button>
+      </div>
+      <div class="scene-box" id="preview"></div>
+      <p class="stage-hint" id="stageHint" hidden></p>
+    </div>
+
+    <aside class="panel" id="panel" aria-label="Coffee builder steps">
+      <button class="sheet-handle" id="sheetHandle" type="button" aria-label="Expand the step panel" aria-expanded="false"></button>
+      <div class="panel-top">
+        <div class="progress" role="progressbar" aria-label="Builder progress" aria-valuemin="1" aria-valuemax="7" aria-valuenow="1" id="progress"><i id="progressBar"></i></div>
+      </div>
+      <div class="tabs" role="tablist" aria-label="Builder steps" id="tabs"></div>
+      <div class="steps" id="steps"></div>
+      <div class="panel-nav">
+        <button class="btn" id="backBtn" type="button">← Back</button>
+        <span class="step-count" id="stepCount">1 / 7</span>
+        <button class="btn primary" id="nextBtn" type="button">Next →</button>
+      </div>
+    </aside>
+  </section>
+
+  <!-- ===== View 2: result (sender + receiver) ===== -->
+  <section id="view-result" class="view result" aria-label="Your coffee" hidden>
+    <div class="result-wrap">
+      <article class="cafe-card" aria-labelledby="drinkName">
+        <header class="card-head">
+          <p class="eyebrow" id="resEyebrow">Brewnote café</p>
+          <h1 id="drinkName">A coffee for you</h1>
+          <p class="fromto" id="fromTo"></p>
+        </header>
+        <div class="res-stage" id="resStage">
+          <div class="scene-box" id="resultScene"></div>
+          <button class="bag-btn" id="bagBtn" type="button" hidden><span class="tap-hint">Tap to open ☕</span></button>
+          <button class="btn small glass-btn skip-btn" id="skipBtn" type="button" hidden>Skip ⏭</button>
+          <div class="slurp" id="slurp" aria-hidden="true">slurp~</div>
+          <div class="empty-msg" id="emptyMsg" hidden><p>Thank you for the coffee! ♥</p><button class="btn small accent" id="refillBtn" type="button">Refill ☕</button></div>
+        </div>
+        <div class="sip-row">
+          <button class="btn accent" id="sipBtn" type="button">Take a sip ☕</button>
+          <span class="sips" id="sips" aria-hidden="true"></span>
+          <span class="sr-only" id="sipStatus" aria-live="polite"></span>
+        </div>
+        <div class="note" id="note">
+          <p class="note-to">Dear <span id="noteTo"></span>,</p>
+          <p class="note-msg"><span class="ghost" id="noteGhost"></span><span class="typed" id="noteTyped" aria-hidden="true"></span></p>
+          <p class="note-from">— <span id="noteFrom"></span></p>
+        </div>
+      </article>
+
+      <div class="result-side" id="resultSide">
+        <div class="receipt" aria-label="Coffee receipt"><div class="receipt-inner" id="receipt"></div></div>
+
+        <div class="share-box" id="shareBox">
+          <h2>Send it ☕</h2>
+          <div class="link-row">
+            <label class="sr-only" for="linkInput">Share link</label>
+            <input id="linkInput" type="text" readonly spellcheck="false">
+            <button class="btn primary" id="copyBtn" type="button">Copy link</button>
+          </div>
+          <p class="file-note" id="fileNote" hidden>Heads up: this page is open from a file on your computer, so the link only works for other people once the page is hosted (for example on GitHub Pages).</p>
+          <div class="share-grid">
+            <button class="share-link" id="nativeShare" type="button" hidden><svg viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>Share…</button>
+            <a class="share-link" id="waLink" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M4 20l1.4-4A8 8 0 1 1 8 18.6z"/><path d="M9 9.5c.5 2 2.5 4 4.5 4.5l1-1 1.8.8c-.3 1-1.2 1.7-2.3 1.6C11 15 8.9 12.9 8.6 10.1 8.5 9 9.2 8.1 10.2 7.8l.8 1.8z"/></svg>WhatsApp</a>
+            <a class="share-link" id="tgLink" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M21 4 3 11l6 2 2 6 3-4 5 4z"/><path d="m9 13 8-6"/></svg>Telegram</a>
+            <a class="share-link" id="xLink" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M5 4l14 16M19 4 5 20"/></svg>X</a>
+            <a class="share-link" id="mailLink"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg>Email</a>
+          </div>
+          <div class="share-more">
+            <button class="btn" id="pngBtn" type="button">Download image</button>
+            <button class="btn" id="previewBtn" type="button">Preview as receiver</button>
+            <button class="btn ghost" id="editBtn" type="button">✏️ Edit coffee</button>
+          </div>
+          <div class="qr-wrap" id="qrWrap" hidden>
+            <div class="qr" id="qr"></div>
+            <p><strong>Scan to sip</strong><span id="qrNote">Point a phone camera here to open the coffee.</span></p>
+          </div>
+        </div>
+
+        <div class="recv-actions" id="recvActions">
+          <button class="btn primary wide" id="sendBackBtn" type="button">Send a coffee back ☕</button>
+          <button class="btn wide" id="makeOwnBtn" type="button">Make your own</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== broken link ===== -->
+  <section id="view-spilled" class="view spilled" aria-labelledby="spillTitle" hidden>
+    <div class="spill-card">
+      <svg viewBox="0 0 260 170" aria-hidden="true">
+        <path d="M70 140c-30 0-44-10-30-18 14-8 48-6 70-10 26-5 30-16 62-14 34 2 70 14 60 28-8 12-60 14-162 14z" fill="#8a5a3a"/>
+        <path d="M96 128c24-3 46-10 70-9" stroke="#c9946a" stroke-width="4" fill="none" stroke-linecap="round" opacity=".6"/>
+        <circle cx="214" cy="118" r="5" fill="#8a5a3a"/><circle cx="230" cy="106" r="3.5" fill="#8a5a3a"/><circle cx="36" cy="112" r="4" fill="#8a5a3a"/>
+        <g transform="translate(92 92) rotate(-96)">
+          <path d="M-40 -34h80v46a26 26 0 0 1-26 26h-28a26 26 0 0 1-26-26z" fill="#f6c6cf" stroke="#4a3226" stroke-width="3.5" stroke-linejoin="round"/>
+          <path d="M40 -22h8a12 12 0 0 1 0 24h-8" fill="none" stroke="#4a3226" stroke-width="3.5"/>
+          <ellipse cx="0" cy="-34" rx="40" ry="8" fill="#5a3220" stroke="#4a3226" stroke-width="3.5"/>
+        </g>
+        <g transform="translate(70 96)"><ellipse cx="-9" cy="-4" rx="3" ry="3.6" fill="#4a3226"/><ellipse cx="9" cy="-4" rx="3" ry="3.6" fill="#4a3226"/><path d="M-6 9q6-6 12 0" fill="none" stroke="#4a3226" stroke-width="2.6" stroke-linecap="round"/><path d="M14 0q2 5 0 8" fill="none" stroke="#8ec9ff" stroke-width="3" stroke-linecap="round"/></g>
+      </svg>
+      <h1 id="spillTitle">This coffee spilled ☕💦</h1>
+      <p>The link looks broken, cut short, or a little too old. No worries: brewing a fresh one takes a minute.</p>
+      <button class="btn primary" id="spillMakeBtn" type="button">Make your own</button>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="sr-only" id="announcer" aria-live="polite"></div>
+
+<script async id="confettiLib" src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+<script async id="qrLib" src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+
+<script type="module">
+/* =====================================================================
+   utils
+   ===================================================================== */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const rint = n => Math.floor(Math.random() * n);
+const rnd = (a, b) => a + Math.random() * (b - a);
+const pickR = a => a[rint(a.length)];
+const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = rint(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const f1 = n => Math.round(n * 10) / 10;
+const clone = o => JSON.parse(JSON.stringify(o));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const motionMQ = matchMedia('(prefers-reduced-motion: reduce)');
+const reduced = () => motionMQ.matches;
+const SPRING = 'cubic-bezier(.34,1.56,.64,1)';
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch { /* private mode: fine */ } },
+};
+function hex2rgb(h) { h = h.replace('#', ''); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)); }
+function mix(a, b, t) { const A = hex2rgb(a), B = hex2rgb(b); return '#' + A.map((v, i) => Math.round(lerp(v, B[i], t)).toString(16).padStart(2, '0')).join(''); }
+const darken = (c, t) => mix(c, '#2a160c', t);
+const lighten = (c, t) => mix(c, '#ffffff', t);
+/** Small deterministic PRNG so powders and grain look the same on every render. */
+function seeded(seed) { let s = (seed * 2654435761) >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
+function fnv(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+const ease = { inOut: t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2, out: t => 1 - (1 - t) ** 3 };
+/** Numeric tween driven by rAF. `owner.tok` cancels older tweens on the same target; `seq` lets a skip jump to the end. */
+function tween(owner, from, to, ms, onUpdate, easing = ease.inOut, seq = null) {
+  const tok = owner.tok = (owner.tok || 0) + 1;
+  return new Promise(res => {
+    if (reduced() || ms <= 0 || seq?.skipped) { onUpdate(to); return res(); }
+    const t0 = performance.now();
+    const step = now => {
+      if (owner.tok !== tok) return res();
+      if (seq?.skipped) { onUpdate(to); return res(); }
+      const t = Math.min(1, (now - t0) / ms);
+      onUpdate(lerp(from, to, easing(t)));
+      t < 1 ? requestAnimationFrame(step) : res();
+    };
+    requestAnimationFrame(step);
+  });
+}
+/** WAAPI helper. The element's natural style is the end state; `fill: backwards` holds the first frame during delays. */
+function anim(el, frames, opts = {}) {
+  if (!el || !el.animate || reduced()) return null;
+  return el.animate(frames, { duration: 500, easing: 'ease', fill: 'backwards', ...opts });
+}
+/** User text arrives from the URL: strip control characters and cap by code points. */
+const cleanLine = (s, max) => [...String(s ?? '').replace(/[\u0000-\u001f\u007f\u2028\u2029]/g, ' ')].slice(0, max).join('').trim();
+const cleanMsg = (s, max) => [...String(s ?? '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f\u2028\u2029]/g, '')].slice(0, max).join('').trim();
+const today = () => Math.floor(Date.now() / 864e5);
+function toast(msg, ms = 2200) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove('show'), ms);
+}
+function announce(msg) { const a = $('#announcer'); a.textContent = ''; requestAnimationFrame(() => { a.textContent = msg; }); }
+function currentTheme() { return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'; }
+function toScene(svg, e) {
+  const m = svg?.getScreenCTM(); if (!m) return { x: 0, y: 0 };
+  const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+  return { x: p.x, y: p.y };
+}
+
+/* Tiny Web Audio synth: no audio files, off by default. */
+const sound = {
+  on: store.get('brewnote:sound') === '1', ctx: null,
+  ac() {
+    if (!this.on) return null;
+    try { this.ctx ||= new (window.AudioContext || window.webkitAudioContext)(); } catch { return null; }
+    if (this.ctx.state === 'suspended') this.ctx.resume();
+    return this.ctx;
+  },
+  tone(f0, f1, dur, vol = .2, type = 'sine') {
+    const c = this.ac(); if (!c) return; const t = c.currentTime;
+    const o = c.createOscillator(), g = c.createGain(); o.type = type;
+    o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur + .02);
+  },
+  noise(dur, f0, f1, vol) {
+    const c = this.ac(); if (!c) return; const t = c.currentTime;
+    const buf = c.createBuffer(1, Math.ceil(c.sampleRate * dur), c.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const src = c.createBufferSource(), bp = c.createBiquadFilter(), g = c.createGain();
+    src.buffer = buf; bp.type = 'bandpass'; bp.Q.value = 1.2;
+    bp.frequency.setValueAtTime(f0, t); bp.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + dur * .2); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    src.connect(bp).connect(g).connect(c.destination); src.start(t);
+  },
+  pop() { this.tone(420, 900, .12, .18); },
+  plop() { this.tone(260, 90, .16, .22); },
+  pour() { this.noise(1.2, 500, 1500, .1); },
+  slurp() { this.noise(.42, 350, 2400, .28); },
+  ding() { this.tone(880, 1320, .35, .12, 'triangle'); },
+};
+
+/* =====================================================================
+   catalog  (lists referenced by index in share links are APPEND-ONLY:
+   never reorder or delete entries, or old links change meaning)
+   ===================================================================== */
+const VB = 400, CX = 200, TABLE_Y = 268;
+const MAX_ST = 8, MAX_INK = 300, MSG_MAX = 140, NAME_MAX = 24, ST_BASE = .62;
+
+const COLORS = [
+  { id: 'cream', name: 'Cream', hex: '#fbf3e6' },
+  { id: 'blush', name: 'Blush', hex: '#f6c6cf' },
+  { id: 'butter', name: 'Butter', hex: '#f8e2a0' },
+  { id: 'mint', name: 'Mint', hex: '#c3e7d2' },
+  { id: 'sky', name: 'Sky', hex: '#c2dbf3' },
+  { id: 'lilac', name: 'Lilac', hex: '#d8caf2' },
+  { id: 'peach', name: 'Peach', hex: '#f9ccae' },
+  { id: 'sage', name: 'Sage', hex: '#cddbb8' },
+];
+
+// Cup geometry in scene units. Side walls are quadratic curves whose control point sits at mid-height,
+// which keeps y linear along the curve, so the wall radius at any height is an exact closed form (radiusAt).
+const CUPS = [
+  { id: 'mug', name: 'Classic mug', rimY: 178, rx: 76, ry: 26, botY: 328, brx: 68, bulge: 2, handle: 'mug' },
+  { id: 'glass', name: 'Latte glass', rimY: 160, rx: 58, ry: 19, botY: 330, brx: 48, bulge: 0, glass: true },
+  { id: 'paper', name: 'To-go cup', rimY: 148, rx: 64, ry: 21, botY: 330, brx: 46, bulge: 0, sleeve: true },
+  { id: 'espresso', name: 'Espresso cup', rimY: 238, rx: 50, ry: 17, botY: 306, brx: 30, bulge: 14, handle: 'small', saucer: true },
+  { id: 'tall', name: 'Iced glass', rimY: 112, rx: 54, ry: 18, botY: 330, brx: 46, bulge: 0, glass: true },
+  { id: 'kawaii', name: 'Kawaii mug', rimY: 192, rx: 80, ry: 26, botY: 326, brx: 76, bulge: 8, handle: 'kawaii', face: true },
+];
+
+const MILKS = [
+  { id: 'none', name: 'No milk', tone: null },
+  { id: 'regular', name: 'Regular', tone: '#fbf3e6' },
+  { id: 'oat', name: 'Oat', tone: '#efdcbb' },
+  { id: 'almond', name: 'Almond', tone: '#f4e0d0' },
+];
+const LAYER = { espresso: '#3d1f10', coffee: '#4e2c18', choc: '#4a2414', matcha: '#86ab4e' };
+// layers: bottom → top, h = share of the liquid column. foam = can carry latte art.
+const DRINKS = [
+  { id: 'espresso', name: 'Espresso', title: 'Espresso', desc: 'Short, dark, bold', fill: .62, layers: [['espresso', 1]], foam: false, milk: 'none', crema: '#c08a52' },
+  { id: 'americano', name: 'Americano', title: 'Americano', desc: 'Espresso + hot water', fill: .9, layers: [['coffee', 1]], foam: false, milk: 'none', crema: '#7a4a2a' },
+  { id: 'cappuccino', name: 'Cappuccino', title: 'Cappuccino', desc: 'Extra foamy', fill: .95, layers: [['espresso', .3], ['milk', .35], ['foam', .35]], foam: true, milk: 'regular', crema: '#b9875c' },
+  { id: 'latte', name: 'Latte', title: 'Latte', desc: 'Silky & mellow', fill: .95, layers: [['espresso', .22], ['milk', .63], ['foam', .15]], foam: true, milk: 'regular', crema: '#c39168' },
+  { id: 'mocha', name: 'Mocha', title: 'Mocha', desc: 'Coffee + chocolate', fill: .95, layers: [['choc', .25], ['espresso', .3], ['milk', .3], ['foam', .15]], foam: true, milk: 'regular', crema: '#9c6440' },
+  { id: 'matcha', name: 'Matcha latte', title: 'Matcha Latte', desc: 'Green & calm', fill: .95, layers: [['matcha', .7], ['foam', .3]], foam: true, milk: 'regular', crema: '#93b35f' },
+  { id: 'iced', name: 'Iced coffee', title: 'Iced Coffee', desc: 'On the rocks', fill: .92, layers: [['coffee', .55], ['milk', .45]], foam: false, milk: 'regular', iced: true, crema: '#6b4128' },
+  { id: 'chocolate', name: 'Hot chocolate', title: 'Hot Chocolate', desc: 'Cozy, no coffee', fill: .93, layers: [['choc', 1]], foam: true, milk: 'regular', crema: '#7b4429' },
+];
+const ARTS = [
+  { id: 'none', name: 'None' }, { id: 'heart', name: 'Heart' }, { id: 'rosetta', name: 'Rosetta' }, { id: 'tulip', name: 'Tulip' },
+  { id: 'swan', name: 'Swan' }, { id: 'smiley', name: 'Smiley' }, { id: 'draw', name: 'Draw your own' },
+];
+const DRAW = 6;
+const TOPPINGS = [
+  { id: 'cinnamon', name: 'Cinnamon dust' }, { id: 'cocoa', name: 'Cocoa powder' }, { id: 'cream', name: 'Whipped cream' },
+  { id: 'marshmallow', name: 'Marshmallows' }, { id: 'caramel', name: 'Caramel drizzle' }, { id: 'sprinkles', name: 'Sprinkles' },
+  { id: 'cookie', name: 'A cookie' }, { id: 'stick', name: 'Cinnamon stick' },
+];
+const MOODS = [
+  { id: 'cozy', name: 'Cozy', emoji: '🧸', wall: ['#f6e5d0', '#efd5ba'], sky: ['#ffc9a0', '#ffeedd'], deco: 'lights', burst: 'hearts', colors: ['#f1a98a', '#ffd6a5', '#e07a5f', '#fff1e0'], line: ['warm hugs', 'included'], msg: "Here's a warm little hug in a cup. Have a lovely day!" },
+  { id: 'cheer', name: 'Cheer up', emoji: '🌈', wall: ['#fcefc8', '#f4dca2'], sky: ['#9fd4f5', '#e1f3ff'], deco: 'rainbow', burst: 'stars', colors: ['#ffd45c', '#ff8f8f', '#8ec9ff', '#9be3a8'], line: ['good vibes', '+100'], msg: "Rough day? This one's on me. You've totally got this!" },
+  { id: 'thanks', name: 'Thank you', emoji: '💐', wall: ['#e2f1e5', '#cbe4d2'], sky: ['#bfe3f0', '#eefaff'], deco: 'plants', burst: 'hearts', colors: ['#93cfb1', '#ffd6e0', '#fff3b0', '#c7e9ff'], line: ['gratitude', 'overflowing'], msg: 'Thank you for being wonderful. This coffee is on me!' },
+  { id: 'birthday', name: 'Happy birthday', emoji: '🎂', wall: ['#efe5fb', '#ded0f4'], sky: ['#c9d8ff', '#f1f4ff'], deco: 'bunting', burst: 'confetti', colors: ['#c4a5ef', '#ff9fc4', '#ffd45c', '#8ec9ff', '#9be3a8'], line: ['birthday wishes', 'x1000'], msg: 'Happy birthday! The first coffee of your new year is on me.' },
+  { id: 'morning', name: 'Good morning', emoji: '🌅', wall: ['#fff0dc', '#fad8ba'], sky: ['#ffcf8a', '#fff4de'], deco: 'sun', burst: 'sun', colors: ['#ffcf6e', '#ffb067', '#fff1c1', '#ff9f7a'], line: ['sunshine', 'fresh'], msg: 'Good morning, sunshine! Your coffee is ready.' },
+  { id: 'sorry', name: 'Sorry', emoji: '🫶', wall: ['#e5edf9', '#d0ddf1'], sky: ['#b9c9de', '#e8eef7'], deco: 'rain', burst: 'soft', colors: ['#a7c1ea', '#f4b6c2', '#e8eef7'], line: ['forgiveness', 'hopefully'], msg: "I'm sorry. Can I buy you a coffee and start over?" },
+];
+
+/* ---- sticker art: drawn in a 100×100 box centred on 0,0 ---- */
+const OL = '#4a3226';
+const SW = `stroke="${OL}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"`;
+const FONT_ATTR = `font-family="Fredoka, 'Baloo 2', ui-rounded, 'Arial Rounded MT Bold', sans-serif" font-weight="600"`;
+const kface = (y = 0, s = 1) => `<g transform="translate(0 ${y}) scale(${s})"><ellipse cx="-9" rx="2.9" ry="3.5" fill="${OL}"/><ellipse cx="9" rx="2.9" ry="3.5" fill="${OL}"/><circle cx="-8" cy="-1.3" r="1" fill="#fff"/><circle cx="10" cy="-1.3" r="1" fill="#fff"/><path d="M-4 5.5Q0 9 4 5.5" fill="none" stroke="${OL}" stroke-width="2.3" stroke-linecap="round"/><ellipse cx="-15.5" cy="6" rx="4.3" ry="2.5" fill="#ff8da1" opacity=".6"/><ellipse cx="15.5" cy="6" rx="4.3" ry="2.5" fill="#ff8da1" opacity=".6"/></g>`;
+const txt = (y, size, str, fill = OL) => `<text x="0" y="${y}" ${FONT_ATTR} font-size="${size}" text-anchor="middle" fill="${fill}">${str}</text>`;
+function starPath(ro, ri, n, cy = 0) { let d = ''; for (let i = 0; i < n * 2; i++) { const r = i % 2 ? ri : ro, a = -Math.PI / 2 + i * Math.PI / n; d += (i ? 'L' : 'M') + f1(Math.cos(a) * r) + ' ' + f1(Math.sin(a) * r + cy); } return d + 'Z'; }
+const sparkle = (x, y, r) => `M${x} ${y - r}Q${f1(x + r * .16)} ${f1(y - r * .16)} ${x + r} ${y}Q${f1(x + r * .16)} ${f1(y + r * .16)} ${x} ${y + r}Q${f1(x - r * .16)} ${f1(y + r * .16)} ${x - r} ${y}Q${f1(x - r * .16)} ${f1(y - r * .16)} ${x} ${y - r}Z`;
+function sunRays() { let d = ''; const p = (r, t) => `${f1(Math.cos(t) * r)} ${f1(Math.sin(t) * r)}`; for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; d += `M${p(29, a - .17)}L${p(46, a)}L${p(29, a + .17)}Z`; } return d; }
+function wavyRing(r0, amp, n, ri) { let d = ''; for (let i = 0; i <= 72; i++) { const a = i / 72 * Math.PI * 2, r = r0 + amp * Math.sin(a * n); d += (i ? 'L' : 'M') + f1(Math.cos(a) * r) + ' ' + f1(Math.sin(a) * r); } return d + `ZM${ri} 0A${ri} ${ri} 0 1 0 ${-ri} 0A${ri} ${ri} 0 1 0 ${ri} 0Z`; }
+const petals = Array.from({ length: 5 }, (_, i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / 5; return `<circle cx="${f1(Math.cos(a) * 21)}" cy="${f1(Math.sin(a) * 21)}" r="16" fill="#ffb3c8" ${SW}/>`; }).join('');
+const miniCloud = (x, y, s) => `<path transform="translate(${x} ${y}) scale(${s})" d="M-14 6C-21 6-21-4-13-4C-12-12-1-13 1-6 7-10 14-4 12 1 17 2 16 8 11 8Z" fill="#fff" ${SW}/>`;
+
+const STICKERS = [
+  { id: 'heart', name: 'Heart', art: `<path d="M0 36C-38 12-46-14-28-28C-16-37-4-30 0-20C4-30 16-37 28-28C46-14 38 12 0 36Z" fill="#ff7f98" ${SW}/><path d="M-27-13Q-25-22-17-24" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" opacity=".85"/>` },
+  { id: 'star', name: 'Star', art: `<path d="${starPath(45, 21, 5, 5)}" fill="#ffd45c" ${SW}/>${kface(10, .85)}` },
+  { id: 'sparkles', name: 'Sparkles', art: `<path d="${sparkle(-8, 4, 32)}" fill="#ffe27a" ${SW}/><path d="${sparkle(27, -24, 13)}" fill="#cdb8ff" ${SW}/><path d="${sparkle(26, 26, 10)}" fill="#9fe0ff" ${SW}/>` },
+  { id: 'cat', name: 'Cat', art: `<path d="M-36 12C-38-4-35-14-30-20L-33-41-13-29C-5-31 5-31 13-29L33-41 30-20C35-14 38-4 36 12C33 32-33 32-36 12Z" fill="#ffbd80" ${SW}/><path d="M-27-24-28-34-19-28ZM27-24 28-34 19-28Z" fill="#ff9fb0"/><path d="M-6-27-4-18M0-28V-19M6-27 4-18" stroke="#e8955a" stroke-width="2.6" stroke-linecap="round"/>${kface(5, 1)}<path d="M-23 11H-37M-23 15-35 20M23 11H37M23 15 35 20" stroke="${OL}" stroke-width="1.8" stroke-linecap="round"/>` },
+  { id: 'sun', name: 'Sun', art: `<path d="${sunRays()}" fill="#ffb84d" ${SW}/><circle r="26" fill="#ffd45c" ${SW}/>${kface(2, .9)}` },
+  { id: 'cloud', name: 'Cloud', art: `<path d="M-34 20C-50 20-50-4-33-4C-33-22-9-28-1-13C5-31 33-29 32-7C48-7 48 20 33 20Z" fill="#eef6ff" ${SW}/>${kface(6, .8)}` },
+  { id: 'croissant', name: 'Croissant', art: `<path d="M-46 12C-42-12-22-30 0-30C22-30 42-12 46 12C38 18 30 12 25 6C19 13 9 15 0 15C-9 15-19 13-25 6C-30 12-38 18-46 12Z" fill="#f3b45f" ${SW}/><path d="M-25 6C-23-8-17-21-10-28M25 6C23-8 17-21 10-28M0 15V-30" fill="none" stroke="${OL}" stroke-width="2.4" stroke-linecap="round"/><path d="M-13-22Q-7-25-2-25" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round" opacity=".7"/>` },
+  { id: 'gotthis', name: 'You got this', art: `<rect x="-48" y="-25" width="96" height="50" rx="25" fill="#ffe28a" ${SW}/>${txt(-3, 15, 'you got')}${txt(15, 15, 'this!')}<path d="${sparkle(39, -25, 9)}" fill="#fff" ${SW}/>` },
+  { id: 'thanks', name: 'Thank you', art: `<path d="M-50-16H50L41 2 50 20H-50L-41 2Z" fill="#ff9fb4" ${SW}/>${txt(8, 17, 'thank you')}` },
+  { id: 'morning', name: 'Good morning', art: `<path d="M-40-20A14 14 0 0 1-12-20Z" fill="#ffd45c" ${SW}/><rect x="-50" y="-20" width="100" height="44" rx="14" fill="#c4e6ff" ${SW}/>${txt(8, 14, 'good morning')}` },
+  { id: 'rainbow', name: 'Rainbow', art: `${[[40, '#ff8f8f'], [32, '#ffc56b'], [24, '#9be3a8'], [16, '#8ec9ff']].map(([r, c]) => `<path d="M${-r} 16A${r} ${r} 0 0 1 ${r} 16" fill="none" stroke="${c}" stroke-width="8.5"/>`).join('')}<path d="M-44.5 16A44.5 44.5 0 0 1 44.5 16M-11.5 16A11.5 11.5 0 0 1 11.5 16" fill="none" stroke="${OL}" stroke-width="2.4"/>${miniCloud(-36, 16, 1)}${miniCloud(36, 16, 1)}` },
+  { id: 'bear', name: 'Bear', art: `<circle cx="-25" cy="-25" r="12" fill="#c98d5d" ${SW}/><circle cx="25" cy="-25" r="12" fill="#c98d5d" ${SW}/><circle cx="-25" cy="-25" r="5.5" fill="#f2c9a5"/><circle cx="25" cy="-25" r="5.5" fill="#f2c9a5"/><circle cy="3" r="34" fill="#c98d5d" ${SW}/><ellipse cy="15" rx="13" ry="10" fill="#f2d6b8" ${SW}/><ellipse cy="11" rx="4.5" ry="3.2" fill="${OL}"/><path d="M0 14V18M-4 19Q0 22 4 19" fill="none" stroke="${OL}" stroke-width="2" stroke-linecap="round"/><ellipse cx="-12" cy="-4" rx="3" ry="3.6" fill="${OL}"/><ellipse cx="12" cy="-4" rx="3" ry="3.6" fill="${OL}"/><ellipse cx="-22" cy="8" rx="4.5" ry="2.6" fill="#ff8da1" opacity=".55"/><ellipse cx="22" cy="8" rx="4.5" ry="2.6" fill="#ff8da1" opacity=".55"/>` },
+  { id: 'flower', name: 'Flower', art: `${petals}<circle r="13" fill="#ffd45c" ${SW}/>${kface(0, .55)}` },
+  { id: 'bean', name: 'Coffee bean', art: `<g transform="rotate(24)"><ellipse rx="27" ry="38" fill="#8d5434" ${SW}/><path d="M-3-34C13-14-13 12 3 34" fill="none" stroke="#4e2a17" stroke-width="4" stroke-linecap="round"/><path d="M-17-16Q-15-26-8-30" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round" opacity=".5"/></g>` },
+  { id: 'rocket', name: 'Rocket', art: `<g transform="rotate(35)"><path d="M-10 20Q0 48 10 20Z" fill="#ffb84d" ${SW}/><path d="M-16 2-31 24-15 20ZM16 2 31 24 15 20Z" fill="#ff7f98" ${SW}/><path d="M0-46C19-31 21-6 16 20H-16C-21-6-19-31 0-46Z" fill="#f4f6ff" ${SW}/><circle cy="-12" r="9" fill="#8ec9ff" ${SW}/></g>` },
+  { id: 'crown', name: 'Crown', art: `<path d="M-40 24-45-16-22 2 0-30 22 2 45-16 40 24Z" fill="#ffd45c" ${SW}/><path d="M-40 13H40" stroke="${OL}" stroke-width="2.4"/><circle cx="-20" cy="18.5" r="3.6" fill="#ff7f98"/><circle cy="18.5" r="3.6" fill="#8ec9ff"/><circle cx="20" cy="18.5" r="3.6" fill="#9be3a8"/><circle cx="-45" cy="-18" r="4.6" fill="#fff" ${SW}/><circle cy="-32" r="4.6" fill="#fff" ${SW}/><circle cx="45" cy="-18" r="4.6" fill="#fff" ${SW}/>` },
+  { id: 'donut', name: 'Donut', art: `<path d="M0-40A40 40 0 1 1 0 40A40 40 0 1 1 0-40ZM0-12A12 12 0 1 0 0 12A12 12 0 1 0 0-12Z" fill-rule="evenodd" fill="#e8b07a" ${SW}/><path d="${wavyRing(33, 3, 9, 16)}" fill-rule="evenodd" fill="#ff9fc4" ${SW}/>${[[0, -25, 30], [20, -14, -40], [22, 12, 60], [-2, 26, 10], [-22, 14, -30], [-21, -15, 50]].map(([x, y, r], i) => `<rect x="-1.6" y="-4.5" width="3.2" height="9" rx="1.6" transform="translate(${x} ${y}) rotate(${r})" fill="${['#fff', '#ffd45c', '#8ec9ff'][i % 3]}"/>`).join('')}` },
+  { id: 'letter', name: 'Love letter', art: `<rect x="-44" y="-29" width="88" height="58" rx="7" fill="#fff4e6" ${SW}/><path d="M-43-27 0 4 43-27" fill="none" ${SW}/><path d="M0 19C-13 10-15 1-9-3C-5-6-1-4 0-1C1-4 5-6 9-3C15 1 13 10 0 19Z" fill="#ff7f98" ${SW}/>` },
+];
+const STICKER_TEXT = 'you got this! thank you good morning';
+// Nice, roughly non-overlapping places to drop a sticker (scene units).
+const SPOTS = [[318, 92], [160, 262], [244, 252], [86, 214], [334, 214], [64, 298], [334, 340], [210, 54], [112, 118], [256, 302], [300, 40], [150, 364]];
+
+/* =====================================================================
+   state  (single source of truth for the builder)
+   ===================================================================== */
+const STEPS = [
+  { id: 'cup', tab: 'Cup', title: 'Pick a cup', sub: 'Every coffee deserves a cozy home.' },
+  { id: 'coffee', tab: 'Coffee', title: 'Choose the coffee', sub: 'What are we brewing today?' },
+  { id: 'milk', tab: 'Milk', title: 'Milk & sweetness', sub: 'A splash of this, a cube of that.' },
+  { id: 'art', tab: 'Art', title: 'Latte art', sub: 'Pour a little love on top.' },
+  { id: 'toppings', tab: 'Toppings', title: 'Toppings', sub: 'Pick as many as you like.' },
+  { id: 'stickers', tab: 'Stickers', title: 'Stickers', sub: 'Decorate the cup or the table, up to 8.' },
+  { id: 'message', tab: 'Message', title: 'Add a note', sub: 'Who is it for, and what would you like to say?' },
+];
+function defaultState() {
+  return {
+    v: 1, cup: 0, color: 1, drink: 3, milk: 1, sugar: 1, art: 1, drawing: [], toppings: [],
+    stickers: [{ k: 0, x: 318, y: 92, s: .9, r: -12 }, { k: 2, x: 160, y: 262, s: .62, r: 8 }],
+    to: '', from: '', msg: '', mood: 0, day: today(),
+  };
+}
+let state = defaultState();
+const milkIndex = id => MILKS.findIndex(m => m.id === id);
+const artAllowed = st => DRINKS[st.drink].foam && st.milk > 0;
+const artShown = st => artAllowed(st) && st.art > 0 && (st.art !== DRAW || st.drawing.length > 0);
+const inkUsed = st => st.drawing.reduce((n, s) => n + s.length, 0);
+function drinkName(st) {
+  const d = DRINKS[st.drink], m = MILKS[st.milk].id, tops = st.toppings.map(i => TOPPINGS[i].id);
+  const parts = [];
+  if (m === 'oat') parts.push('Oat');
+  if (m === 'almond') parts.push('Almond');
+  const flavor = tops.includes('caramel') ? 'Caramel' : tops.includes('cocoa') ? 'Cocoa' : tops.includes('cinnamon') || tops.includes('stick') ? 'Cinnamon' : tops.includes('marshmallow') ? 'Marshmallow' : '';
+  if (flavor) parts.push(flavor);
+  parts.push(d.title);
+  let n = parts.join(' ');
+  if (artShown(st)) n += st.art === DRAW ? ' with a doodle' : ` with a ${ARTS[st.art].name.toLowerCase()}`;
+  return n;
+}
+function describe(st) {
+  const tops = st.toppings.map(i => TOPPINGS[i].name.toLowerCase());
+  let s = `${drinkName(st)} in a ${COLORS[st.color].name.toLowerCase()} ${CUPS[st.cup].name.toLowerCase()}`;
+  if (tops.length) s += `, topped with ${tops.join(', ')}`;
+  if (st.stickers.length) s += `, decorated with ${st.stickers.length} sticker${st.stickers.length > 1 ? 's' : ''}: ${st.stickers.map(k => STICKERS[k.k].name.toLowerCase()).join(', ')}`;
+  return s + '.';
+}
+
+/* =====================================================================
+   renderer  — one function draws the builder preview, the result card,
+   the thumbnails and the PNG export: renderCoffee(state, options)
+   ===================================================================== */
+function cupGeom(cup, inset = 0) {
+  const k = cup.ry / cup.rx, rx = cup.rx - inset, brx = cup.brx - inset, botY = cup.botY - inset * .7;
+  return { cx: CX, k, rimY: cup.rimY, botY, rx, ry: rx * k, brx, bry: brx * k, ctrlX: Math.max(rx, brx) + cup.bulge, midY: (cup.rimY + botY) / 2 };
+}
+/** Exact wall radius at height y (quadratic side curve with a mid-height control point). */
+function radiusAt(g, y) { const s = clamp((y - g.rimY) / (g.botY - g.rimY), 0, 1); return (1 - s) ** 2 * g.rx + 2 * s * (1 - s) * g.ctrlX + s * s * g.brx; }
+/** Outer front wall: front half of the rim ellipse → right wall → front of the base → left wall. */
+function bodyD(g) { const { cx, rimY, botY, rx, ry, brx, bry, ctrlX, midY } = g; return `M${f1(cx - rx)} ${rimY}A${f1(rx)} ${f1(ry)} 0 0 0 ${f1(cx + rx)} ${rimY}Q${f1(cx + ctrlX)} ${f1(midY)} ${f1(cx + brx)} ${f1(botY)}A${f1(brx)} ${f1(bry)} 0 0 1 ${f1(cx - brx)} ${f1(botY)}Q${f1(cx - ctrlX)} ${f1(midY)} ${f1(cx - rx)} ${rimY}Z`; }
+/** Whole inner volume as seen from the front: BACK half of the rim + walls + base. Used to clip the drink. */
+function interiorD(g) { const { cx, rimY, botY, rx, ry, brx, bry, ctrlX, midY } = g; return `M${f1(cx - rx)} ${rimY}A${f1(rx)} ${f1(ry)} 0 0 1 ${f1(cx + rx)} ${rimY}Q${f1(cx + ctrlX)} ${f1(midY)} ${f1(cx + brx)} ${f1(botY)}A${f1(brx)} ${f1(bry)} 0 0 1 ${f1(cx - brx)} ${f1(botY)}Q${f1(cx - ctrlX)} ${f1(midY)} ${f1(cx - rx)} ${rimY}Z`; }
+/**
+ * Liquid level 0..1 → surface centre y and scale. Glass cups show the whole column, so empty = the base.
+ * In opaque cups only the top band is visible through the opening, so the level maps onto that band:
+ * every sip visibly lowers the surface instead of vanishing behind the front wall after the first one.
+ */
+function liquidPos(st, level) {
+  const cup = CUPS[st.cup], d = DRINKS[st.drink], g = cupGeom(cup);
+  const yFull = cup.glass ? g.rimY + (g.botY - g.rimY) * .07 : g.rimY + g.ry * .25;
+  const yEmpty = cup.glass ? g.botY - 5 : g.rimY + g.ry * 2.1;
+  const y = lerp(yEmpty, yFull, clamp(level, 0, 1) * d.fill);
+  const r = Math.max(1, radiusAt(g, y) - (cup.glass ? 5 : 2.5));
+  return { y, sc: r / 50, col: (yEmpty - yFull) * d.fill, visible: level > .015 };
+}
+/** Moves the liquid with transforms only (used by pour and sip tweens, no re-render). */
+function applyLevel(svg, st, level) {
+  if (!svg) return;
+  const L = liquidPos(st, level);
+  for (const el of svg.querySelectorAll('[data-liq]')) {
+    el.setAttribute('transform', el.dataset.liq === 'body' ? `translate(0 ${f1(L.y)})` : `translate(${CX} ${f1(L.y)}) scale(${L.sc.toFixed(3)})`);
+    el.style.opacity = L.visible ? '' : '0';
+  }
+}
+function drinkColors(st) {
+  const d = DRINKS[st.drink], tone = MILKS[st.milk].tone;
+  const foam = tone ? (d.id === 'matcha' ? mix(tone, '#e1ebc3', .45) : d.id === 'chocolate' ? mix(tone, '#ead0b6', .3) : tone) : mix(d.crema, '#e7c79f', .3);
+  const milk = tone ? mix(tone, d.id === 'matcha' ? '#86ab4e' : '#8a5634', .38) : LAYER.coffee;
+  const layer = t => t === 'milk' ? milk : t === 'foam' ? (tone ? foam : mix(d.crema, LAYER.coffee, .3)) : LAYER[t];
+  const top = layer(d.layers[d.layers.length - 1][0]);
+  return { foam, milk, layer, crema: d.crema, surface: d.foam ? d.crema : (d.id === 'espresso' ? d.crema : top) };
+}
+function palette(st, theme) {
+  const m = MOODS[st.mood], night = theme === 'dark', dk = c => mix(c, '#1e140f', .8);
+  return {
+    night, m,
+    wall: night ? m.wall.map(dk) : m.wall,
+    sky: night ? ['#1b2150', '#474e8a'] : m.sky,
+    wood: night ? ['#7a553a', '#5a3d29'] : ['#e2b386', '#cc9765'],
+    woodEdge: night ? '#a27654' : '#f2cfa8',
+    grain: night ? '#3a2618' : '#a46b3b',
+    frame: night ? '#5e4a3d' : '#fffaf2',
+    shelf: night ? '#6b4f3c' : '#d6ae84',
+    wp: night ? '#ffffff' : '#ffffff',
+  };
+}
+
+const WIN = { x: 42, y: 40, w: 110, h: 128 };
+const winD = `M${WIN.x} ${WIN.y + WIN.h}V${WIN.y + WIN.w / 2}A${WIN.w / 2} ${WIN.w / 2} 0 0 1 ${WIN.x + WIN.w} ${WIN.y + WIN.w / 2}V${WIN.y + WIN.h}Z`;
+const diecutFilter = id => `<filter id="${id}" x="-35%" y="-35%" width="170%" height="170%" color-interpolation-filters="sRGB"><feMorphology in="SourceAlpha" operator="dilate" radius="6" result="d"/><feFlood flood-color="#ffffff"/><feComposite in2="d" operator="in" result="b"/><feGaussianBlur in="d" stdDeviation="3.5"/><feOffset dy="4.5" result="o"/><feFlood flood-color="#3b2314" flood-opacity=".3"/><feComposite in2="o" operator="in" result="s"/><feMerge><feMergeNode in="s"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
+
+function defsMarkup(st, P, pal) {
+  const cup = CUPS[st.cup], d = DRINKS[st.drink], C = drinkColors(st), gi = cupGeom(cup, cup.glass ? 4 : 2);
+  const L = liquidPos(st, 1);
+  // Liquid column gradient: top of the drink is y=0 in the (translated) body group; layers stack downward.
+  let acc = 0, stops = '';
+  const ls = [...d.layers].reverse();
+  ls.forEach(([t, h], i) => {
+    const c = C.layer(t), a = acc, b = acc + h;
+    stops += `<stop offset="${(i ? a + .03 : 0).toFixed(3)}" stop-color="${c}"/><stop offset="${(i === ls.length - 1 ? 1 : b - .03).toFixed(3)}" stop-color="${c}"/>`;
+    acc = b;
+  });
+  const color = COLORS[st.color].hex;
+  return `<defs>
+<linearGradient id="${P}-wall" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="${TABLE_Y}"><stop offset="0" stop-color="${pal.wall[0]}"/><stop offset="1" stop-color="${pal.wall[1]}"/></linearGradient>
+<linearGradient id="${P}-wood" gradientUnits="userSpaceOnUse" x1="0" y1="${TABLE_Y}" x2="0" y2="${VB}"><stop offset="0" stop-color="${pal.wood[0]}"/><stop offset="1" stop-color="${pal.wood[1]}"/></linearGradient>
+<linearGradient id="${P}-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${pal.sky[0]}"/><stop offset="1" stop-color="${pal.sky[1]}"/></linearGradient>
+<pattern id="${P}-wp" width="26" height="26" patternUnits="userSpaceOnUse"><circle cx="6" cy="6" r="1.7" fill="${pal.wp}"/><circle cx="19" cy="19" r="1.7" fill="${pal.wp}"/></pattern>
+<clipPath id="${P}-win"><path d="${winD}"/></clipPath>
+<linearGradient id="${P}-shade" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".26"/><stop offset=".16" stop-color="#000" stop-opacity=".04"/><stop offset=".3" stop-color="#fff" stop-opacity=".34"/><stop offset=".44" stop-color="#fff" stop-opacity="0"/><stop offset=".78" stop-color="#000" stop-opacity=".06"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient>
+<linearGradient id="${P}-shadeV" x1="0" y1="0" x2="0" y2="1"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#4a2a14" stop-opacity=".16"/></linearGradient>
+<linearGradient id="${P}-glass" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset=".22" stop-color="#fff" stop-opacity=".08"/><stop offset=".34" stop-color="#fff" stop-opacity=".3"/><stop offset=".5" stop-color="#fff" stop-opacity=".06"/><stop offset="1" stop-color="#fff" stop-opacity=".26"/></linearGradient>
+<linearGradient id="${P}-inner" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".28"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>
+<radialGradient id="${P}-surf"><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".22"/></radialGradient>
+<radialGradient id="${P}-shadow"><stop offset="0" stop-color="#3b2314" stop-opacity=".34"/><stop offset="1" stop-color="#3b2314" stop-opacity="0"/></radialGradient>
+<linearGradient id="${P}-steam" gradientUnits="userSpaceOnUse" x1="0" y1="${cup.rimY - 8}" x2="0" y2="${cup.rimY - 104}"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<linearGradient id="${P}-liq" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="${f1(L.col)}">${stops}</linearGradient>
+<pattern id="${P}-straw" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="12" height="6" fill="${darken(color, .12)}"/></pattern>
+<clipPath id="${P}-int"><path d="${interiorD(gi)}"/></clipPath>
+${diecutFilter(P + '-dc')}
+</defs>`;
+}
+
+function cloudShape(x, y, s, op = .92) { return `<path transform="translate(${x} ${y}) scale(${s})" d="M-20 8C-30 8-30-6-19-6C-17-17-2-18 2-9C9-15 20-9 17-1C25 0 24 8 17 8Z" fill="#fff" opacity="${op}"/>`; }
+function windowView(pal) {
+  const { x, y, w, h } = WIN, m = pal.m;
+  if (pal.night) {
+    const R = seeded(4); let s = '';
+    for (let i = 0; i < 14; i++) s += `<circle cx="${f1(x + R() * w)}" cy="${f1(y + R() * h * .8)}" r="${f1(.7 + R())}" fill="#fff" opacity="${f1(.5 + R() * .5)}"/>`;
+    return s + `<circle cx="${x + 74}" cy="${y + 40}" r="15" fill="#fff3c4"/><circle cx="${x + 81}" cy="${y + 35}" r="13" fill="${pal.sky[0]}"/>`;
+  }
+  switch (m.deco) {
+    case 'sun': return `<circle cx="${x + 56}" cy="${y + h - 14}" r="30" fill="#ffe08a" opacity=".55"/><circle cx="${x + 56}" cy="${y + h - 14}" r="21" fill="#ffd25e"/>${cloudShape(x + 26, y + 40, .9)}`;
+    case 'rainbow': return `${[['#ff9b9b', 44], ['#ffd27a', 37], ['#a5e6b3', 30], ['#9ccdfc', 23]].map(([c, r]) => `<path d="M${x + 55 - r} ${y + h - 6}A${r} ${r} 0 0 1 ${x + 55 + r} ${y + h - 6}" fill="none" stroke="${c}" stroke-width="7"/>`).join('')}${cloudShape(x + 22, y + 34, .8)}${cloudShape(x + 86, y + 52, .7)}`;
+    case 'rain': { let s = cloudShape(x + 50, y + 44, 1.5, .95); for (let i = 0; i < 9; i++) s += `<path d="M${x + 22 + i * 9} ${y + 66 + (i % 3) * 14}l-3 9" stroke="#7d97bd" stroke-width="2.2" stroke-linecap="round" opacity=".7"/>`; return s; }
+    default: return `<circle cx="${x + 80}" cy="${y + 34}" r="13" fill="#fff3c4" opacity=".9"/>${cloudShape(x + 32, y + 52, 1)}${cloudShape(x + 80, y + 86, .75)}${m.deco === 'bunting' ? `<g transform="translate(${x + 34} ${y + 92})"><path d="M0 14q-4 20 4 34" stroke="#8d7a9c" stroke-width="1.2" fill="none"/><ellipse cy="0" rx="10" ry="13" fill="#ff9fc4"/><ellipse cx="-3" cy="-4" rx="2.5" ry="4" fill="#fff" opacity=".6"/></g>` : ''}`;
+  }
+}
+/** Point on the garland curve (quadratic from (-10,8) via (200,72) to (410,8)). */
+const garland = t => ({ x: (1 - t) ** 2 * -10 + 2 * t * (1 - t) * 200 + t * t * 410, y: (1 - t) ** 2 * 8 + 2 * t * (1 - t) * 72 + t * t * 8 });
+function moodDeco(pal) {
+  const m = pal.m, wire = `<path d="M-10 8Q200 72 410 8" fill="none" stroke="${pal.night ? '#c9b19a' : '#7a6150'}" stroke-width="1.3" opacity=".7"/>`;
+  const at = n => Array.from({ length: n }, (_, i) => garland(.06 + i * (.88 / (n - 1))));
+  switch (m.deco) {
+    case 'lights': return wire + at(13).map((p, i) => `<circle cx="${f1(p.x)}" cy="${f1(p.y + 8)}" r="11" fill="#ffd67a" opacity="${pal.night ? .38 : .2}"/><rect x="${f1(p.x - 2.5)}" y="${f1(p.y)}" width="5" height="4" rx="1" fill="#7a6150"/><ellipse cx="${f1(p.x)}" cy="${f1(p.y + 8.5)}" rx="4" ry="5.5" fill="${['#ffd67a', '#ffb38a', '#fff0b3'][i % 3]}"/>`).join('');
+    case 'bunting': return wire + at(12).map((p, i) => `<path d="M${f1(p.x - 10)} ${f1(p.y)}L${f1(p.x + 10)} ${f1(p.y)}L${f1(p.x)} ${f1(p.y + 22)}Z" fill="${['#ff9fc4', '#ffd45c', '#8ec9ff', '#9be3a8', '#c4a5ef'][i % 5]}"/>`).join('');
+    case 'plants': return wire + at(16).map((p, i) => `<ellipse cx="${f1(p.x)}" cy="${f1(p.y + 6)}" rx="4.5" ry="9" transform="rotate(${i % 2 ? 30 : -30} ${f1(p.x)} ${f1(p.y)})" fill="${i % 3 ? '#86b984' : '#6ea36f'}"/>`).join('');
+    case 'rainbow': return [[214, 40, 9, '#ffd45c'], [244, 78, 6, '#fff'], [196, 92, 5, '#ff9fb4'], [372, 30, 7, '#8ec9ff']].map(([x, y, r, c]) => `<path d="${sparkle(x, y, r)}" fill="${c}" opacity=".9"/>`).join('');
+    case 'sun': return `<g transform="translate(218 72)"><circle r="20" fill="${pal.frame}" stroke="${pal.shelf}" stroke-width="4"/><path d="M0 0V-12M0 0L9 5" stroke="#6b4430" stroke-width="2.6" stroke-linecap="round"/><circle r="2.4" fill="#6b4430"/></g>`;
+    case 'rain': return `<g transform="translate(218 70) rotate(-3)"><rect x="-22" y="-24" width="44" height="48" rx="4" fill="${pal.frame}" stroke="${pal.shelf}" stroke-width="4"/><path d="M0 12C-11 4-13-3-8-7-4-10-1-8 0-5 1-8 4-10 8-7 13-3 11 4 0 12Z" fill="#ff9fb4"/><rect x="-9" y="-6" width="18" height="6" rx="3" fill="#ffe3c2" transform="rotate(-30)"/></g>`;
+    default: return '';
+  }
+}
+function sceneBg(st, P, pal) {
+  const { x, y, w, h } = WIN;
+  let s = `<rect x="-800" y="-800" width="2000" height="${800 + TABLE_Y}" fill="url(#${P}-wall)"/><rect x="-800" y="-800" width="2000" height="${800 + TABLE_Y}" fill="url(#${P}-wp)" opacity="${pal.night ? .06 : .5}"/>`;
+  s += `<path d="${winD}" fill="url(#${P}-sky)"/><g clip-path="url(#${P}-win)">${windowView(pal)}</g>`;
+  s += `<path d="${winD}" fill="none" stroke="${pal.frame}" stroke-width="8" stroke-linejoin="round"/><path d="M${x + w / 2} ${y + 4}V${y + h}M${x} ${y + 80}H${x + w}" stroke="${pal.frame}" stroke-width="5"/><rect x="${x - 10}" y="${y + h - 3}" width="${w + 20}" height="10" rx="4" fill="${pal.frame}"/>`;
+  // shelf with a plant and a bean jar
+  s += `<rect x="272" y="128" width="124" height="8" rx="3" fill="${pal.shelf}"/><path d="M290 136v10M380 136v10" stroke="${pal.shelf}" stroke-width="4"/>`;
+  s += `<g><ellipse cx="292" cy="98" rx="5" ry="13" transform="rotate(-30 292 108)" fill="#7fb07c"/><ellipse cx="302" cy="94" rx="5" ry="14" fill="#6ea36f"/><ellipse cx="312" cy="98" rx="5" ry="13" transform="rotate(30 312 108)" fill="#86b984"/><path d="M288 128l4-20h20l4 20Z" fill="#e2906c"/><rect x="286" y="104" width="32" height="7" rx="3" fill="#ec9f7c"/></g>`;
+  s += `<g><rect x="338" y="96" width="32" height="32" rx="7" fill="#fff" fill-opacity=".4" stroke="#fff" stroke-opacity=".8" stroke-width="1.6"/>${[[346, 116], [354, 120], [362, 114], [350, 108], [360, 122], [346, 123]].map(([a, b]) => `<ellipse cx="${a}" cy="${b}" rx="3.5" ry="2.4" fill="#7a4526"/>`).join('')}<rect x="335" y="90" width="38" height="8" rx="3" fill="#c98b4f"/></g>`;
+  s += `<g class="mood-deco"><g class="anim-deco">${moodDeco(pal)}</g></g>`;
+  // table
+  s += `<rect x="-800" y="${TABLE_Y}" width="2000" height="1000" fill="url(#${P}-wood)"/><rect x="-800" y="${TABLE_Y}" width="2000" height="5" fill="${pal.woodEdge}"/>`;
+  const R = seeded(7);
+  for (let i = 0; i < 8; i++) { const gy = TABLE_Y + 16 + i * 16 + R() * 6, a = R() * 6 - 3; s += `<path d="M-300 ${f1(gy)}C0 ${f1(gy + a)} 120 ${f1(gy - a * 1.4)} 260 ${f1(gy + a)}S600 ${f1(gy)} 700 ${f1(gy - a)}" fill="none" stroke="${pal.grain}" stroke-width="${f1(.8 + R())}" opacity=".16"/>`; }
+  return s;
+}
+
+/* ---- latte art (flat coords: circle of radius 50, later squashed onto the surface ellipse) ---- */
+function rosettaD() { let d = ''; for (let i = 0; i < 7; i++) { const y = 31 - i * 9.4, w = 37 - i * 4.3, b = 8.5 - i * .6; d += `M${f1(-w)} ${f1(y - b)}Q0 ${f1(y + b * 1.5)} ${f1(w)} ${f1(y - b)}Q0 ${f1(y + b * .35)} ${f1(-w)} ${f1(y - b)}Z`; } return d; }
+const ROSETTA_D = rosettaD();
+const gridToFlat = v => (v / 63 * 100 - 50) * .9;
+function drawingD(strokes, map = gridToFlat) {
+  return strokes.map(s => 'M' + s.map(([x, y]) => `${f1(map(x))} ${f1(map(y))}`).join('L') + (s.length === 1 ? `L${f1(map(s[0][0]))} ${f1(map(s[0][1]))}` : '')).join('');
+}
+function artMarkup(id, foam, crema, drawing = []) {
+  const F = `fill="${foam}"`;
+  switch (id) {
+    case 'heart': return `<path ${F} d="M0 34C-30 14-44-4-40-20C-36-36-14-38 0-22C14-38 36-36 40-20C44-4 30 14 0 34Z"/><path d="M0 33V-21" stroke="${crema}" stroke-width="1.6" opacity=".5"/>`;
+    case 'rosetta': return `<path ${F} d="${ROSETTA_D}"/><path ${F} d="M0-30C-7-37-8-44-3-45C-1-46 0-44 0-43C0-44 1-46 3-45C8-44 7-37 0-30Z"/><path d="M0 38V-40" stroke="${crema}" stroke-width="2.2" stroke-linecap="round"/>`;
+    case 'tulip': return `<g ${F}><path d="M-36 24Q0 50 36 24Q30 6 0 11Q-30 6-36 24Z"/><path d="M-27 5C-29-13 29-13 27 5C17-1-17-1-27 5Z"/><path d="M-19-11C-20-27 20-27 19-11C10-16-10-16-19-11Z"/><path d="M0-21C-13-29-12-41 0-35C12-41 13-29 0-21Z"/></g><path d="M0 40V-24" stroke="${crema}" stroke-width="2" stroke-linecap="round"/>`;
+    case 'swan': return `<g ${F}><path d="M-40 6C-32 32 20 34 32 18C10 24-12 22-40 6Z"/><path d="M-38-4C-30 18 4 22 18 14C0 16-20 12-38-4Z"/><path d="M-34-14C-26 4 0 10 8 6C-6 6-20 0-34-14Z"/></g><path d="M18 22C40 8 38-18 18-26C6-30-4-24-2-16" fill="none" stroke="${foam}" stroke-width="7" stroke-linecap="round"/><circle cx="-2" cy="-16" r="6" ${F}/>`;
+    case 'smiley': return `<circle r="31" ${F}/><circle cx="-11" cy="-8" r="4.4" fill="${crema}"/><circle cx="11" cy="-8" r="4.4" fill="${crema}"/><path d="M-15 6Q0 22 15 6" fill="none" stroke="${crema}" stroke-width="4.4" stroke-linecap="round"/><circle cx="-20" cy="6" r="4.5" fill="#ff9fb0" opacity=".35"/><circle cx="20" cy="6" r="4.5" fill="#ff9fb0" opacity=".35"/>`;
+    case 'draw': return drawing.length ? `<path d="${drawingD(drawing)}" fill="none" stroke="#5b3220" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>` : '';
+    default: return '';
+  }
+}
+/* ---- toppings ---- */
+const tp = (id, inner) => `<g class="tp tp-${id}"><g class="tp-anim">${inner}</g></g>`;
+function powder(R, n, color, op, rx = 42, ry = rx, cy = 0) { let s = `<g fill="${color}" opacity="${op}">`; for (let i = 0; i < n; i++) { const a = R() * Math.PI * 2, r = Math.sqrt(R()); s += `<circle cx="${f1(Math.cos(a) * r * rx)}" cy="${f1(cy + Math.sin(a) * r * ry)}" r="${f1(.6 + R() * 1.1)}"/>`; } return s + '</g>'; }
+const SPRINKLE_C = ['#ff8fa3', '#ffd45c', '#8ec9ff', '#9be3a8', '#c9b6ff', '#ffffff'];
+function sprinkles(R, n, rx = 40, ry = rx, cy = 0) { let s = ''; for (let i = 0; i < n; i++) { const a = R() * Math.PI * 2, r = Math.sqrt(R()); s += `<rect x="-1.3" y="-3.6" width="2.6" height="7.2" rx="1.3" fill="${SPRINKLE_C[i % 6]}" transform="translate(${f1(Math.cos(a) * r * rx)} ${f1(cy + Math.sin(a) * r * ry)}) rotate(${Math.round(R() * 180)})"/>`; } return s; }
+const caramelFlat = () => `<path d="M-38-24Q-30 30-19-30T0-32T19-30T37-18" fill="none" stroke="#c9822f" stroke-width="5" stroke-linecap="round" pathLength="1" stroke-dasharray="1 1"/><path d="M-38-24Q-30 30-19-30T0-32T19-30T37-18" fill="none" stroke="#f2bd6d" stroke-width="1.6" stroke-linecap="round" pathLength="1" stroke-dasharray="1 1"/>`;
+const caramelOnCream = () => `<path d="M-30-10C-20-28 20-28 28-12M-22-22C-10-40 14-40 20-26M-12-34C-4-46 8-46 10-38" fill="none" stroke="#c9822f" stroke-width="3.6" stroke-linecap="round" pathLength="1" stroke-dasharray="1 1"/>`;
+const creamMarkup = () => `<g stroke="#e4cfb6" stroke-width="1.6" stroke-linejoin="round"><path d="M-44 0C-50-16-24-24-18-14C-14-28 14-28 18-14C24-24 50-16 44 0C30 9-30 9-44 0Z" fill="#fffaf1"/><path d="M-32-12C-38-30-12-34-6-26C-1-40 25-36 22-23C34-25 37-11 30-7C14-1-16-1-32-12Z" fill="#fffcf6"/><path d="M-18-26C-20-42 2-48 6-38C15-46 25-34 17-27C9-22-9-22-18-26Z" fill="#fffdf9"/><path d="M-4-38C-4-50 4-56 8-48C10-44 6-40 2-38Z" fill="#fff"/></g><path d="M-30-6C-20-2 8-2 26-6M-18-20C-8-17 6-17 14-21" fill="none" stroke="#efdfcb" stroke-width="1.4" stroke-linecap="round"/>`;
+function marshmallows(onCream) {
+  const pts = onCream ? [[-16, -34, -12], [8, -42, 20], [22, -26, -6], [-28, -16, 24]] : [[-24, -4, -14], [6, -10, 18], [24, 2, -8], [-6, 8, 30], [-32, 8, 10]];
+  return pts.map(([x, y, r], i) => `<g transform="translate(${x} ${y})"><g class="mm"><g transform="rotate(${r})"><rect x="-8" y="-6" width="16" height="12" rx="4.5" fill="${i % 2 ? '#ffd9e2' : '#fffaf4'}" stroke="#e8cfc0" stroke-width="1.4"/><rect x="-7" y="-6" width="14" height="4.5" rx="2.2" fill="#fff" opacity=".75"/></g></g></g>`).join('');
+}
+const iceCube = (x, y, s, r) => `<g transform="translate(${x} ${y}) rotate(${r}) scale(${s})"><rect x="-11" y="-11" width="22" height="22" rx="5" fill="#fff" fill-opacity=".42" stroke="#fff" stroke-opacity=".9" stroke-width="1.6"/><path d="M-6-6H3" stroke="#fff" stroke-width="2.2" stroke-linecap="round" opacity=".9"/></g>`;
+function cookieMarkup(r = 22) { const k = .34; return `<ellipse cy="${f1(r * k * .55)}" rx="${r}" ry="${f1(r * k)}" fill="#b4743c"/><ellipse rx="${r}" ry="${f1(r * k)}" fill="#dca765"/><ellipse rx="${f1(r * .8)}" ry="${f1(r * k * .76)}" fill="#e7b877" opacity=".75"/>${[[-.42, -.1], [.2, -.4], [.46, .16], [-.1, .34], [-.56, .3], [.06, -.02]].map(([x, y]) => `<ellipse cx="${f1(x * r)}" cy="${f1(y * r * k)}" rx="${f1(r * .11)}" ry="${f1(r * .07)}" fill="#5a3220"/>`).join('')}`; }
+const stickMarkup = () => `<rect x="-6" y="-52" width="12" height="104" rx="5" fill="#9b5a33" stroke="#6e3b1f" stroke-width="1.5"/><path d="M-1.5-48V50" stroke="#c07a4b" stroke-width="2" opacity=".7"/><ellipse cy="-52" rx="6" ry="3" fill="#b46c3f" stroke="#6e3b1f" stroke-width="1.2"/><path d="M-3-52a3 1.6 0 1 1 3 1.2" fill="none" stroke="#6e3b1f" stroke-width="1"/>`;
+
+/** Everything that lies flat on the drink surface. Drawn in a flat circle (r=50), squashed by k in cupMarkup. */
+function surfaceFlat(st, P, C, tops) {
+  const d = DRINKS[st.drink], show = artShown(st), artId = ARTS[st.art].id, foamy = artAllowed(st);
+  const patterned = show && st.art !== DRAW;
+  const base = foamy ? (patterned ? C.crema : C.foam) : C.surface;
+  let s = `<circle r="50" fill="${base}"/>`;
+  if (foamy && !patterned) s += `<circle r="46" fill="none" stroke="${C.crema}" stroke-width="7" opacity=".45"/>`;
+  if (!foamy && d.id === 'espresso') s += powder(seeded(12), 26, '#8a5530', .5, 40);
+  if (!foamy && d.id === 'americano') s += `<circle r="44" fill="none" stroke="${lighten(C.surface, .3)}" stroke-width="5" opacity=".5"/>`;
+  if (!foamy && st.milk > 0 && !d.iced) s += `<path d="M2 0a6 6 0 1 1-6-6a12 12 0 1 1 12 12a18 18 0 1 1-18-18" fill="none" stroke="${C.milk}" stroke-width="4.5" opacity=".85" stroke-linecap="round"/>`;
+  s += `<circle r="50" fill="url(#${P}-surf)"/>`;
+  // patterns are pre-stretched a little so they still read after the perspective squash
+  if (show) s += `<g class="art-anim"><g${patterned ? ' transform="scale(.9 1.15)"' : ''}>${artMarkup(artId, C.foam, C.crema, st.drawing)}</g></g>`;
+  if (!tops.has('cream')) {
+    if (tops.has('cinnamon')) s += tp('cinnamon', powder(seeded(3), 70, '#a0522d', .78));
+    if (tops.has('cocoa')) s += tp('cocoa', `<circle r="44" fill="#4a2414" opacity=".16"/>` + powder(seeded(5), 90, '#3b1b0e', .72));
+    if (tops.has('sprinkles')) s += tp('sprinkles', sprinkles(seeded(9), 26));
+    if (tops.has('caramel')) s += tp('caramel', caramelFlat());
+  }
+  return s;
+}
+/** Things that stick up out of the drink: drawn unsquashed, but positioned on the surface (y × k). */
+function surfaceTop(st, tops, k) {
+  const d = DRINKS[st.drink]; let s = '';
+  if (d.iced) s += iceCube(-24, -4, 1, 14) + iceCube(14, -7, .95, -18) + iceCube(-2, 50 * k * .45, 1.05, 32);
+  if (tops.has('cream')) {
+    s += tp('cream', creamMarkup());
+    if (tops.has('cinnamon')) s += tp('cinnamon', powder(seeded(3), 50, '#a0522d', .8, 30, 20, -24));
+    if (tops.has('cocoa')) s += tp('cocoa', powder(seeded(5), 70, '#3b1b0e', .75, 30, 20, -24));
+    if (tops.has('caramel')) s += tp('caramel', caramelOnCream());
+    if (tops.has('sprinkles')) s += tp('sprinkles', sprinkles(seeded(9), 22, 30, 20, -22));
+  }
+  if (tops.has('marshmallow')) s += tp('marshmallow', marshmallows(tops.has('cream')));
+  return s;
+}
+
+function cupMarkup(st, P, level) {
+  const cup = CUPS[st.cup], color = COLORS[st.color].hex, d = DRINKS[st.drink], g = cupGeom(cup), C = drinkColors(st);
+  const L = liquidPos(st, level), tops = new Set(st.toppings.map(i => TOPPINGS[i].id)), glass = !!cup.glass, k = g.k;
+  const vis = L.visible ? '' : ' style="opacity:0"';
+  const outline = darken(color, .32);
+  let s = '';
+  // coaster (glass) / saucer (espresso) / soft shadow
+  if (glass) {
+    const crx = g.brx * 1.62, cry = crx * k * 1.15;
+    s += `<ellipse cx="${CX}" cy="${g.botY + 7}" rx="${f1(crx + 3)}" ry="${f1(cry + 2)}" fill="url(#${P}-shadow)"/><ellipse cx="${CX}" cy="${g.botY + 4}" rx="${f1(crx)}" ry="${f1(cry)}" fill="${darken(color, .2)}"/><ellipse cx="${CX}" cy="${g.botY + 1}" rx="${f1(crx)}" ry="${f1(cry)}" fill="${color}"/><ellipse cx="${CX}" cy="${g.botY + 1}" rx="${f1(crx * .8)}" ry="${f1(cry * .8)}" fill="none" stroke="${lighten(color, .5)}" stroke-width="2"/>`;
+  }
+  if (cup.saucer) {
+    const sy = g.botY + 3, srx = 98, sry = srx * k * 1.25;
+    s += `<ellipse cx="${CX}" cy="${sy + 12}" rx="${srx + 8}" ry="${f1(sry + 6)}" fill="url(#${P}-shadow)"/><ellipse cx="${CX}" cy="${sy + 6}" rx="${srx}" ry="${f1(sry)}" fill="${darken(color, .22)}"/><ellipse cx="${CX}" cy="${sy}" rx="${srx}" ry="${f1(sry)}" fill="${color}"/><ellipse cx="${CX}" cy="${sy}" rx="${srx}" ry="${f1(sry)}" fill="url(#${P}-shade)" opacity=".6"/><ellipse cx="${CX}" cy="${sy + 1}" rx="${f1(srx * .6)}" ry="${f1(sry * .55)}" fill="${darken(color, .08)}"/><path d="M${CX - srx + 10} ${sy - 6}A${srx - 10} ${f1(sry - 4)} 0 0 1 ${CX - 20} ${f1(sy - sry + 3)}" fill="none" stroke="#fff" stroke-width="3" opacity=".5" stroke-linecap="round"/>`;
+  }
+  s += `<ellipse cx="${CX}" cy="${g.botY + 3}" rx="${f1(g.brx * 1.3)}" ry="${f1(g.brx * 1.3 * k * 1.25)}" fill="url(#${P}-shadow)"/>`;
+  // kawaii ears sit on the back of the rim, so they are drawn before the opening covers their base
+  if (cup.face) for (const sx of [-1, 1]) {
+    const ex = CX + sx * 46, by = g.rimY - g.ry * .7;
+    s += `<path d="M${ex - 17} ${f1(by)}Q${ex + sx * 6} ${f1(by - 40)} ${ex + 17} ${f1(by)}Z" fill="${color}" stroke="${outline}" stroke-width="2"/><path d="M${ex - 8} ${f1(by - 3)}Q${ex + sx * 3} ${f1(by - 26)} ${ex + 8} ${f1(by - 3)}Z" fill="#ff9fb0" opacity=".7"/>`;
+  }
+  // handle (before the body so the wall hides its ends)
+  if (cup.handle) {
+    const small = cup.handle === 'small', y1 = g.rimY + (small ? 10 : 28), y2 = small ? g.rimY + 38 : g.botY - 34;
+    const x1 = CX + radiusAt(g, y1) - 5, x2 = CX + radiusAt(g, y2) - 5, out = small ? 30 : cup.handle === 'kawaii' ? 52 : 58;
+    const hd = `M${f1(x1)} ${y1}C${f1(x1 + out)} ${y1 - 8} ${f1(x2 + out - 2)} ${y2 + 12} ${f1(x2)} ${y2}`;
+    const w = small ? 9 : cup.handle === 'kawaii' ? 18 : 15;
+    s += `<path d="${hd}" fill="none" stroke="${outline}" stroke-width="${w + 4}" stroke-linecap="round"/><path d="${hd}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round"/><path d="${hd}" fill="none" stroke="#fff" stroke-width="${small ? 2 : 3}" stroke-linecap="round" opacity=".35" transform="translate(-1 -2)"/>`;
+  }
+  // back of the cup interior: inner wall seen through the opening
+  s += glass ? `<ellipse cx="${CX}" cy="${g.rimY}" rx="${g.rx}" ry="${f1(g.ry)}" fill="#fff" fill-opacity=".22"/>`
+    : `<ellipse cx="${CX}" cy="${g.rimY}" rx="${g.rx}" ry="${f1(g.ry)}" fill="${mix(color, '#7a5038', .3)}"/><ellipse cx="${CX}" cy="${g.rimY}" rx="${g.rx}" ry="${f1(g.ry)}" fill="url(#${P}-inner)"/>`;
+  s += `<path d="M${g.cx - g.rx} ${g.rimY}A${g.rx} ${f1(g.ry)} 0 0 1 ${g.cx + g.rx} ${g.rimY}" fill="none" stroke="${glass ? '#fff' : lighten(color, .5)}" stroke-opacity="${glass ? .8 : 1}" stroke-width="${cup.sleeve ? 6 : glass ? 2.2 : 4}"/>`;
+  // straw and cinnamon stick lean inside the cup: drawn before the drink so the liquid hides the submerged part
+  if (d.iced) s += `<g transform="translate(${f1(CX - g.rx * .34)} ${g.rimY + 4}) rotate(-12)"><rect x="-5" y="-110" width="10" height="150" rx="4" fill="#fff"/><rect x="-5" y="-110" width="10" height="150" rx="4" fill="url(#${P}-straw)"/><rect x="-5" y="-110" width="10" height="150" rx="4" fill="none" stroke="${darken(color, .3)}" stroke-width="1"/></g>`;
+  if (tops.has('stick')) s += tp('stick', `<g transform="translate(${f1(CX + g.rx * .34)} ${g.rimY - 22}) rotate(24)">${stickMarkup()}</g>`);
+  // liquid body: only visible through glass. A tall rect with the layer gradient, moved by the level, clipped to the inside.
+  if (glass) s += `<g clip-path="url(#${P}-int)"><g data-liq="body" transform="translate(0 ${f1(L.y)})"${vis}><rect x="0" y="0" width="${VB}" height="${f1(L.col + 200)}" fill="url(#${P}-liq)"/>${d.iced ? iceCube(CX - 18, 34, 1.1, 20) + iceCube(CX + 16, 62, 1, -12) + iceCube(CX - 4, 96, .95, 40) : ''}</g></g>`;
+  // drink surface: translate+scale places a flat r=50 circle at the level; the inner scale(1 k) squashes it into perspective
+  s += `<g clip-path="url(#${P}-int)"><g data-liq="surf" transform="translate(${CX} ${f1(L.y)}) scale(${L.sc.toFixed(3)})"${vis}><g transform="scale(1 ${k.toFixed(3)})">${surfaceFlat(st, P, C, tops)}</g></g></g>`;
+  s += `<g data-liq="top" transform="translate(${CX} ${f1(L.y)}) scale(${L.sc.toFixed(3)})"${vis}>${surfaceTop(st, tops, k)}</g>`;
+  s += `<g class="fx-in"></g>`;
+  // front wall
+  const bd = bodyD(g);
+  if (glass) {
+    s += `<path d="${bd}" fill="url(#${P}-glass)" stroke="#fff" stroke-opacity=".8" stroke-width="2"/><ellipse cx="${CX}" cy="${f1(g.botY - 5)}" rx="${f1(g.brx - 3)}" ry="${f1(g.bry * .9)}" fill="#fff" opacity=".3"/>`;
+  } else {
+    s += `<path d="${bd}" fill="${color}"/>`;
+    if (cup.sleeve) {
+      const y1 = g.rimY + (g.botY - g.rimY) * .34, y2 = g.rimY + (g.botY - g.rimY) * .66, r1 = radiusAt(g, y1), r2 = radiusAt(g, y2);
+      s += `<path d="M${f1(CX - r1)} ${f1(y1)}A${f1(r1)} ${f1(r1 * k)} 0 0 0 ${f1(CX + r1)} ${f1(y1)}L${f1(CX + r2)} ${f1(y2)}A${f1(r2)} ${f1(r2 * k)} 0 0 1 ${f1(CX - r2)} ${f1(y2)}Z" fill="#c9965f"/>`;
+      s += `<path d="M${CX} ${f1(y1 + r1 * k + 22)}c-8-5-9-10-6-12.5 2-1.6 4.5-1 6 1 1.5-2 4-2.6 6-1 3 2.5 2 7.5-6 12.5z" fill="#fff6ea"/><text x="${CX}" y="${f1(y2 + r2 * k - 6)}" ${FONT_ATTR} font-size="11" text-anchor="middle" fill="#7a5634">brewnote</text>`;
+    }
+    if (cup.face) {
+      const fy = g.rimY + (g.botY - g.rimY) * .46;
+      s += `<g fill="${OL}"><ellipse class="kw-eye" cx="${CX - 25}" cy="${f1(fy)}" rx="5" ry="6.5"/><ellipse class="kw-eye" cx="${CX + 25}" cy="${f1(fy)}" rx="5" ry="6.5"/></g><circle cx="${CX - 23}" cy="${f1(fy - 2.5)}" r="1.8" fill="#fff"/><circle cx="${CX + 27}" cy="${f1(fy - 2.5)}" r="1.8" fill="#fff"/><path d="M${CX - 8} ${f1(fy + 9)}Q${CX} ${f1(fy + 17)} ${CX + 8} ${f1(fy + 9)}" fill="none" stroke="${OL}" stroke-width="3" stroke-linecap="round"/><ellipse cx="${CX - 42}" cy="${f1(fy + 10)}" rx="9" ry="5" fill="#ff8da1" opacity=".5"/><ellipse cx="${CX + 42}" cy="${f1(fy + 10)}" rx="9" ry="5" fill="#ff8da1" opacity=".5"/>`;
+    }
+    s += `<path d="${bd}" fill="url(#${P}-shade)"/><path d="${bd}" fill="url(#${P}-shadeV)"/><path d="${bd}" fill="none" stroke="${darken(color, .2)}" stroke-width="1.4" opacity=".6"/>`;
+  }
+  s += `<path d="M${f1(CX - g.rx * .64)} ${f1(g.rimY + g.ry + 10)}Q${f1(CX - g.ctrlX * .66)} ${f1(g.midY)} ${f1(CX - g.brx * .64)} ${f1(g.botY - g.bry - 6)}" fill="none" stroke="#fff" stroke-width="${glass ? 4 : 6}" stroke-linecap="round" opacity="${glass ? .6 : .3}"/>`;
+  // front half of the rim, drawn last so it sits on top of the wall
+  s += `<path d="M${g.cx - g.rx} ${g.rimY}A${g.rx} ${f1(g.ry)} 0 0 0 ${g.cx + g.rx} ${g.rimY}" fill="none" stroke="${glass ? '#fff' : lighten(color, .55)}" stroke-opacity="${glass ? .9 : 1}" stroke-width="${cup.sleeve ? 6 : glass ? 2.4 : 4}" stroke-linecap="round"/>`;
+  if (cup.sleeve) s += `<path d="M${g.cx - g.rx} ${g.rimY + 3}A${g.rx} ${f1(g.ry)} 0 0 0 ${g.cx + g.rx} ${g.rimY + 3}" fill="none" stroke="${darken(color, .2)}" stroke-width="1.2" opacity=".6"/>`;
+  // condensation on iced drinks
+  if (d.iced) {
+    const R = seeded(31);
+    for (let i = 0; i < 16; i++) { const y = lerp(g.rimY + g.ry + 10, g.botY - 12, R()), r = radiusAt(g, y) * .84, x = CX + (R() * 2 - 1) * r; s += `<g transform="translate(${f1(x)} ${f1(y)})"><ellipse rx="${f1(1.6 + R() * 1.6)}" ry="${f1(2.3 + R() * 2)}" fill="#fff" opacity=".55"/><circle cx="-.6" cy="-1.1" r=".7" fill="#fff"/></g>`; }
+  }
+  // cookie: on the saucer, or on the table when there is none
+  if (tops.has('cookie')) {
+    const pos = cup.saucer ? [CX - 66, g.botY + 10, 18] : [glass ? 74 : 82, 352, 26];
+    s += tp('cookie', `<g transform="translate(${pos[0]} ${pos[1]})">${cookieMarkup(pos[2])}</g>`);
+  }
+  return s;
+}
+function steamMarkup(st, P) {
+  if (DRINKS[st.drink].iced) return '';
+  const y = CUPS[st.cup].rimY - 8;
+  return `<g class="steam" aria-hidden="true">${[-22, 0, 22].map(dx => `<path d="M${CX + dx} ${y}c-10-16 10-32 0-48s-9-30 1-44" fill="none" stroke="url(#${P}-steam)" stroke-width="7" stroke-linecap="round" opacity=".75"/>`).join('')}</g>`;
+}
+const stTransform = k => `translate(${f1(k.x)} ${f1(k.y)}) rotate(${Math.round(k.r)}) scale(${(k.s * ST_BASE).toFixed(3)})`;
+function stickersMarkup(st, P, interactive) {
+  return `<g class="stickers">${st.stickers.map((k, i) => {
+    const def = STICKERS[k.k];
+    const a = interactive ? ` tabindex="0" role="button" aria-label="${def.name} sticker. Arrow keys move it, plus and minus resize, square brackets rotate, Delete removes."` : '';
+    return `<g class="sticker" data-i="${i}" transform="${stTransform(k)}"${a}><g class="st-anim"><g filter="url(#${P}-dc)">${def.art}</g></g></g>`;
+  }).join('')}</g>`;
+}
+function bagMarkup(P) {
+  const x = CX - 76, y = 168, w = 152, h = 168;
+  return `<g class="bag" aria-hidden="true"><ellipse cx="${CX}" cy="${y + h + 2}" rx="96" ry="16" fill="url(#${P}-shadow)"/><g class="bag-anim">
+<path d="M${x} ${y + 26}H${x + w}L${x + w - 6} ${y + h}Q${CX} ${y + h + 7} ${x + 6} ${y + h}Z" fill="#d9a86f" stroke="#a8743f" stroke-width="2" stroke-linejoin="round"/>
+<path d="M${x + 16} ${y + 30}L${x + 22} ${y + h - 2}M${x + w - 16} ${y + 30}L${x + w - 22} ${y + h - 2}" stroke="#b9854d" stroke-width="2" opacity=".6"/>
+<rect x="${CX - 58}" y="${y + 74}" width="116" height="48" rx="10" fill="#fffaf2" stroke="#a8743f" stroke-width="1.6" stroke-dasharray="4 3"/>
+<text class="bag-label" x="${CX}" y="${y + 104}" text-anchor="middle" font-family="Caveat, 'Patrick Hand', cursive" font-weight="700" font-size="24" fill="#5a3a28">For you</text>
+<g class="bag-flap"><g class="bag-flap-anim"><path d="M${x - 3} ${y + 30}L${x + 3} ${y}H${x + w - 3}L${x + w + 3} ${y + 30}Z" fill="#e6b980" stroke="#a8743f" stroke-width="2" stroke-linejoin="round"/><path d="M${x + 3} ${y}${Array.from({ length: 10 }, (_, i) => `l${w / 20} ${i % 2 ? 6 : -6}l${w / 20} ${i % 2 ? -6 : 6}`).join('')}" fill="none" stroke="#a8743f" stroke-width="1.4" opacity=".6"/><path d="M${CX} ${y + 34}c-10-6-12-13-8-16 3-2.4 6-1.4 8 1 2-2.4 5-3.4 8-1 4 3 2 10-8 16z" fill="#ff7f98" stroke="#fff" stroke-width="2"/></g></g>
+</g></g>`;
+}
+/**
+ * renderCoffee(state, options) → standalone SVG string.
+ * options: prefix (unique per SVG instance: clipPath/gradient/filter ids are document-global), theme, level 0..1,
+ * scene/steam/stickers (false to omit), interactive (focusable stickers), bag (receiver reveal), viewBox, attrs, decorative.
+ */
+function renderCoffee(st, o = {}) {
+  const P = o.prefix || 'c', pal = palette(st, o.theme || currentTheme()), level = o.level ?? 1;
+  const a11y = o.decorative ? 'aria-hidden="true" focusable="false"' : `role="${o.interactive ? 'group' : 'img'}" aria-label="${esc(o.label ?? describe(st))}"`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${o.viewBox || `0 0 ${VB} ${VB}`}" ${o.attrs || ''} ${a11y}>${defsMarkup(st, P, pal)}`
+    + (o.scene === false ? '' : sceneBg(st, P, pal))
+    + `<g class="cup-layer"><g class="cup-anim">${cupMarkup(st, P, level)}</g></g>`
+    + (o.stickers === false ? '' : stickersMarkup(st, P, o.interactive))
+    + (o.steam === false ? '' : steamMarkup(st, P))
+    + (o.bag ? bagMarkup(P) : '')
+    + `<g class="overlay"></g><g class="fx-top"></g></svg>`;
+}
+
+/* =====================================================================
+   share  — encode/decode, links, copy, PNG export, QR
+   ===================================================================== */
+const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+function bytesToB64(bytes) { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s); }
+const b64url = bytes => bytesToB64(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+function b64urlDecode(str) { const b = atob(str.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((str.length + 3) % 4)); return Uint8Array.from(b, c => c.charCodeAt(0)); }
+async function streamBytes(bytes, stream) { return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer()); }
+const checksum = body => { const h = fnv(body); return B64[h & 63] + B64[h >> 6 & 63] + B64[h >> 12 & 63]; };
+// Drawing strokes: each point is two base64url characters (x, y on a 0–63 grid); strokes are separated by '.'.
+const packDrawing = strokes => strokes.map(s => s.map(([x, y]) => B64[x] + B64[y]).join('')).join('.');
+function unpackDrawing(str) {
+  if (typeof str !== 'string') return [];
+  const out = []; let total = 0;
+  for (const part of str.slice(0, 1200).split('.')) {
+    const pts = [];
+    for (let i = 0; i + 1 < part.length && total < MAX_INK; i += 2) {
+      const x = B64.indexOf(part[i]), y = B64.indexOf(part[i + 1]);
+      if (x >= 0 && y >= 0) { pts.push([x, y]); total++; }
+    }
+    if (pts.length) out.push(pts);
+  }
+  return out;
+}
+/**
+ * Share format v1 (compact JSON with short keys; only indexes, numbers and the user's text):
+ *   { v:1, c:[cup, color, drink, milk, sugar, art, toppingBitmask, mood, day], s:[[sticker, x, y, scale×100, rotation]…], d:"drawing", t:to, f:from, m:message }
+ * URL hash: "#c=" + kind + checksum(3) + base64url(bytes)
+ *   kind 'z' = UTF-8 JSON deflated with CompressionStream('deflate-raw'), kind 'j' = plain UTF-8 JSON (fallback / when shorter).
+ *   Deflate has no checksum of its own, so the 3-char FNV checksum catches edited or truncated links.
+ */
+function pack(st) {
+  const o = { v: 1, c: [st.cup, st.color, st.drink, st.milk, st.sugar, st.art, st.toppings.reduce((m, i) => m | 1 << i, 0), st.mood, st.day], s: st.stickers.map(k => [k.k, Math.round(k.x), Math.round(k.y), Math.round(k.s * 100), Math.round(k.r)]) };
+  if (st.art === DRAW && st.drawing.length) o.d = packDrawing(st.drawing);
+  if (st.to) o.t = st.to;
+  if (st.from) o.f = st.from;
+  if (st.msg) o.m = st.msg;
+  return o;
+}
+/** Validates untrusted data field by field: structural problems throw, bad values fall back to defaults. */
+function unpack(o) {
+  if (!o || typeof o !== 'object' || o.v !== 1 || !Array.isArray(o.c)) throw new Error('Unknown coffee format');
+  const D = defaultState(), c = o.c;
+  const idx = (v, list, def) => Number.isInteger(v) && v >= 0 && v < list.length ? v : def;
+  const num = (v, lo, hi, def) => typeof v === 'number' && Number.isFinite(v) ? clamp(v, lo, hi) : def;
+  const mask = Number.isInteger(c[6]) ? c[6] : 0;
+  const st = {
+    v: 1, cup: idx(c[0], CUPS, D.cup), color: idx(c[1], COLORS, D.color), drink: idx(c[2], DRINKS, D.drink), milk: idx(c[3], MILKS, D.milk),
+    sugar: Math.round(num(c[4], 0, 5, 0)), art: idx(c[5], ARTS, 0), toppings: TOPPINGS.map((_, i) => i).filter(i => mask >> i & 1),
+    mood: idx(c[7], MOODS, 0), day: Math.round(num(c[8], 0, 1e6, today())),
+    stickers: (Array.isArray(o.s) ? o.s : []).filter(a => Array.isArray(a) && Number.isInteger(a[0]) && a[0] >= 0 && a[0] < STICKERS.length).slice(0, MAX_ST)
+      .map(a => ({ k: a[0], x: num(a[1], 0, VB, 200), y: num(a[2], 0, VB, 200), s: num(a[3], 40, 200, 75) / 100, r: num(a[4], -180, 180, 0) })),
+    drawing: unpackDrawing(o.d), to: cleanLine(o.t, NAME_MAX), from: cleanLine(o.f, NAME_MAX), msg: cleanMsg(o.m, MSG_MAX),
+  };
+  if (st.art === DRAW && !st.drawing.length) st.art = 0;
+  return st;
+}
+async function encodeState(st) {
+  const bytes = new TextEncoder().encode(JSON.stringify(pack(st)));
+  let kind = 'j', body = b64url(bytes);
+  if ('CompressionStream' in window) {
+    try { const z = b64url(await streamBytes(bytes, new CompressionStream('deflate-raw'))); if (z.length < body.length) { kind = 'z'; body = z; } } catch { /* keep plain */ }
+  }
+  return kind + checksum(body) + body;
+}
+async function decodeState(data) {
+  if (data.length > 4000 || !/^[zj][A-Za-z0-9_-]{4,}$/.test(data)) throw new Error('Malformed link');
+  const kind = data[0], sum = data.slice(1, 4), body = data.slice(4);
+  if (checksum(body) !== sum) throw new Error('Checksum mismatch');
+  let bytes = b64urlDecode(body);
+  if (kind === 'z') bytes = await streamBytes(bytes, new DecompressionStream('deflate-raw'));
+  return unpack(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)));
+}
+const pageBase = () => location.href.split('#')[0]; // not location.origin: that is the string "null" on file://
+async function shareLink(st) { return `${pageBase()}#c=${await encodeState(st)}`; }
+async function copyText(text, input) {
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* blocked: fall back */ }
+  try { input.focus(); input.select(); return document.execCommand('copy'); } catch { return false; }
+}
+function renderQR(url) {
+  const wrap = $('#qrWrap'), box = $('#qr');
+  if (!window.qrcode) { wrap.hidden = true; return; }
+  wrap.hidden = false;
+  try {
+    const q = window.qrcode(0, 'M'); q.addData(url); q.make();
+    const n = q.getModuleCount(); let d = '';
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
+    box.innerHTML = `<svg viewBox="-3 -3 ${n + 6} ${n + 6}" role="img" aria-label="QR code for the coffee link"><rect x="-3" y="-3" width="${n + 6}" height="${n + 6}" rx="3" fill="#fffaf2"/><path d="${d}" fill="#3b2a20"/></svg>`;
+    $('#qrNote').textContent = 'Point a phone camera here to open the coffee.';
+  } catch {
+    box.innerHTML = '';
+    $('#qrNote').textContent = 'This link is a bit too long for a QR code. Copy the link instead.';
+  }
+}
+function wrapText(text, font, maxW) {
+  const ctx = document.createElement('canvas').getContext('2d'); ctx.font = font;
+  const out = [];
+  for (const para of text.split('\n')) {
+    let line = '';
+    for (const word of para.split(/\s+/).filter(Boolean)) {
+      const test = line ? line + ' ' + word : word;
+      if (ctx.measureText(test).width > maxW && line) { out.push(line); line = word; } else line = test;
+      while (ctx.measureText(line).width > maxW && line.length > 1) {
+        let cut = line.length - 1;
+        while (cut > 1 && ctx.measureText(line.slice(0, cut)).width > maxW) cut--;
+        out.push(line.slice(0, cut)); line = line.slice(cut);
+      }
+    }
+    out.push(line);
+  }
+  return out;
+}
+/** Web fonts don't load inside an SVG <img>, so fetch only the glyphs we need and inline them as base64 @font-face. */
+async function embedFonts(text) {
+  const chars = [...new Set(text + ' !"#$%&\'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~—·')].join('');
+  const fams = [['Fredoka', 600], ['Caveat', 600], ['Nunito', 700]];
+  const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 6000);
+  const parts = await Promise.all(fams.map(async ([fam, w]) => {
+    try {
+      let css = await (await fetch(`https://fonts.googleapis.com/css2?family=${fam}:wght@${w}&text=${encodeURIComponent(chars)}`, { signal: ctrl.signal })).text();
+      for (const m of [...css.matchAll(/url\((https:[^)]+)\)/g)]) {
+        const buf = new Uint8Array(await (await fetch(m[1], { signal: ctrl.signal })).arrayBuffer());
+        css = css.replace(m[1], `data:font/woff2;base64,${bytesToB64(buf)}`);
+      }
+      return css;
+    } catch { return ''; }
+  }));
+  clearTimeout(timer);
+  return parts.join('\n');
+}
+async function exportPNG(st) {
+  const to = st.to || 'you', from = st.from || 'a friend', msg = st.msg || MOODS[st.mood].msg, name = drinkName(st);
+  const W = 540, light = currentTheme() !== 'dark';
+  const bg = light ? '#fffaf3' : '#2a1f19', ink = light ? '#3b2a20' : '#f6eadb', muted = light ? '#7a6353' : '#c9b19c';
+  try { await Promise.all([document.fonts.load('600 26px Caveat'), document.fonts.load('600 26px Fredoka')]); } catch { /* fallback fonts */ }
+  const titleLines = wrapText(name, `600 28px Fredoka, sans-serif`, W - 80);
+  const lines = wrapText(msg, `600 27px Caveat, cursive`, W - 150);
+  const noteY = 574 + titleLines.length * 32, noteH = 84 + lines.length * 30 + 40, H = noteY + noteH + 70;
+  const fonts = await embedFonts(name + msg + to + from + STICKER_TEXT);
+  const tl = titleLines.map((l, i) => `<text x="${W / 2}" y="${560 + i * 32}" text-anchor="middle" font-family="Fredoka, 'Arial Rounded MT Bold', sans-serif" font-weight="600" font-size="28" fill="${ink}">${esc(l)}</text>`).join('');
+  const ml = lines.map((l, i) => `<text x="74" y="${noteY + 86 + i * 30}" font-family="Caveat, 'Comic Sans MS', cursive" font-weight="600" font-size="27" fill="#3b2a20">${esc(l)}</text>`).join('');
+  const scene = renderCoffee(st, { prefix: 'ex', attrs: `x="36" y="78" width="468" height="440"`, viewBox: '0 10 400 376', label: describe(st) });
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><style>${fonts}</style>
+<rect width="${W}" height="${H}" rx="34" fill="${bg}"/><rect x="10" y="10" width="${W - 20}" height="${H - 20}" rx="26" fill="none" stroke="${light ? '#eadbc6' : '#47362b'}" stroke-width="1.5" stroke-dasharray="6 5"/>
+<text x="${W / 2}" y="50" text-anchor="middle" font-family="Nunito, system-ui, sans-serif" font-weight="700" font-size="13" letter-spacing="2.4" fill="#c07f43">BREWNOTE CAFÉ · A COFFEE FOR ${esc(to.toUpperCase())}</text>
+<clipPath id="exClip"><rect x="36" y="78" width="468" height="440" rx="24"/></clipPath><g clip-path="url(#exClip)">${scene}</g>
+${tl}
+<g transform="rotate(-1.2 ${W / 2} ${noteY + noteH / 2})"><rect x="46" y="${noteY}" width="${W - 92}" height="${noteH}" rx="6" fill="#fffdf7" stroke="#ead9c4"/><rect x="${W / 2 - 55}" y="${noteY - 12}" width="110" height="24" rx="3" fill="#f1a98a" opacity=".55"/>
+<text x="74" y="${noteY + 48}" font-family="Caveat, 'Comic Sans MS', cursive" font-weight="600" font-size="27" fill="#3b2a20">Dear ${esc(to)},</text>${ml}
+<text x="${W - 74}" y="${noteY + noteH - 22}" text-anchor="end" font-family="Caveat, 'Comic Sans MS', cursive" font-weight="600" font-size="27" fill="#3b2a20">— ${esc(from)}</text></g>
+<text x="${W / 2}" y="${H - 30}" text-anchor="middle" font-family="Nunito, system-ui, sans-serif" font-weight="700" font-size="13" fill="${muted}">made with Brewnote · served virtually, with love</text></svg>`;
+  const img = new Image();
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); // data: URL keeps the canvas untainted
+  await new Promise((res, rej) => { img.onload = res; img.onerror = () => rej(new Error('Could not draw the card')); });
+  const canvas = document.createElement('canvas'), scale = 2;
+  canvas.width = W * scale; canvas.height = H * scale;
+  canvas.getContext('2d').drawImage(img, 0, 0, W * scale, H * scale);
+  const blob = await new Promise(res => canvas.toBlob(res, 'image/png'));
+  if (!blob) throw new Error('PNG export failed');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `brewnote-for-${(st.to || 'you').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'you'}.png`;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
+/* =====================================================================
+   builder  — steps UI
+   ===================================================================== */
+let step = 0, pvSvg = null, selSticker = -1;
+const pv = { level: 1 };            // preview liquid level + tween owner
+const visited = new Set([0]);
+const thumbBox = cup => { const size = Math.max(250, cup.botY - cup.rimY + 80); return `${CX - size / 2 + 16} ${f1((cup.rimY + cup.botY) / 2 - size / 2 + 6)} ${size} ${size}`; };
+
+function opt(name, value, label, art, desc = '', type = 'radio') {
+  return `<label class="opt"><input type="${type}" name="${name}" value="${value}"><span class="opt-card"><span class="opt-art" aria-hidden="true">${art}</span><span class="opt-name">${label}</span>${desc ? `<span class="opt-desc">${desc}</span>` : ''}</span></label>`;
+}
+const STEP_BODY = {
+  cup: () => `<fieldset><legend>Style</legend><div class="opts">${CUPS.map((c, i) => opt('cup', i, c.name, `<span data-thumb="cup" data-i="${i}"></span>`)).join('')}</div></fieldset>
+    <fieldset><legend>Color</legend><div class="swatches">${COLORS.map((c, i) => `<label class="sw" title="${c.name}"><input type="radio" name="color" value="${i}" aria-label="${c.name}"><span style="--c:${c.hex}"></span></label>`).join('')}</div></fieldset>`,
+  coffee: () => `<fieldset><legend class="sr-only">Drink</legend><div class="opts">${DRINKS.map((d, i) => opt('drink', i, d.name, `<span data-thumb="drink" data-i="${i}"></span>`, d.desc)).join('')}</div></fieldset>`,
+  milk: () => `<fieldset><legend>Milk</legend><div class="pills">${MILKS.map((m, i) => `<label class="pill"><input type="radio" name="milk" value="${i}"><span><i style="--c:${m.tone || 'transparent'}${m.tone ? '' : ';box-shadow:inset 0 0 0 1.5px var(--line);background:repeating-linear-gradient(45deg,transparent 0 4px,var(--line) 4px 6px)'}"></i>${m.name}</span></label>`).join('')}</div></fieldset>
+    <fieldset><legend><label for="sugar">Sugar cubes</label></legend><div class="sugar-row"><input type="range" id="sugar" name="sugar" min="0" max="5" step="1" aria-describedby="sugarOut"><output class="sugar-out" id="sugarOut" for="sugar"></output></div><div class="cubes" id="cubes" aria-hidden="true"></div></fieldset>`,
+  art: () => `<div class="hint" id="artHint" hidden><span id="artHintText"></span><button class="btn small primary" id="makeLatte" type="button">Make it a latte</button></div>
+    <p class="hint soft" id="creamHint" hidden>Heads up: whipped cream will cover your art.</p>
+    <fieldset><legend class="sr-only">Pattern</legend><div class="opts" id="artOpts">${ARTS.map((a, i) => opt('art', i, a.name, `<span data-thumb="art" data-i="${i}"></span>`)).join('')}</div></fieldset>
+    <div class="draw-box" id="drawBox" hidden>
+      <svg class="pad" id="pad" viewBox="-54 -54 108 108" role="img" aria-label="Foam drawing canvas. Draw with a mouse, finger or pen."><circle r="54" id="padRim"/><circle r="50" id="padFoam"/><path id="padStrokes" fill="none" stroke="#5b3220" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/><path id="padLive" fill="none" stroke="#5b3220" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <div class="draw-tools"><button class="btn small" id="undoDraw" type="button">↶ Undo</button><button class="btn small" id="clearDraw" type="button">Clear</button><span class="ink">Ink<span class="ink-bar"><i id="inkBar"></i></span></span></div>
+    </div>`,
+  toppings: () => `<fieldset><legend class="sr-only">Toppings</legend><div class="opts">${TOPPINGS.map((t, i) => opt('topping', i, t.name, `<span data-thumb="topping" data-i="${i}"></span>`, '', 'checkbox')).join('')}</div></fieldset>`,
+  stickers: () => `<div class="st-head"><span class="st-count" id="stCount" aria-live="polite">0 / 8</span><button class="btn small ghost" id="clearStickers" type="button">Remove all</button></div>
+    <div class="tray" id="tray">${STICKERS.map((s, i) => `<button class="tray-item" type="button" data-k="${i}" aria-label="Add ${s.name} sticker" title="${s.name}"><svg viewBox="-62 -62 124 124" aria-hidden="true"><g filter="url(#tray-dc)">${s.art}</g></svg></button>`).join('')}</div>
+    <div class="st-tools" id="stTools" hidden><span class="lbl">Selected</span>
+      <button class="btn small" type="button" data-st="rotl" aria-label="Rotate left">⟲</button><button class="btn small" type="button" data-st="rotr" aria-label="Rotate right">⟳</button>
+      <button class="btn small" type="button" data-st="smaller" aria-label="Smaller">−</button><button class="btn small" type="button" data-st="bigger" aria-label="Bigger">+</button>
+      <button class="btn small" type="button" data-st="del" aria-label="Delete sticker">🗑 Delete</button></div>
+    <p class="tip">Tap a sticker to add it, or drag it onto the scene. Drag to move, use the corner handle (or pinch) to resize and rotate. Keyboard: <kbd>Tab</kbd> to a sticker, arrows, <kbd>+</kbd>/<kbd>−</kbd>, <kbd>[</kbd>/<kbd>]</kbd>, <kbd>Del</kbd>.</p>`,
+  message: () => `<div class="row2"><label class="field"><span>To</span><input id="toName" maxlength="${NAME_MAX}" autocomplete="off" placeholder="Their name"></label>
+    <label class="field"><span>From</span><input id="fromName" maxlength="${NAME_MAX}" autocomplete="nickname" placeholder="Your name"></label></div>
+    <label class="field"><span>Message <small class="count" id="msgCount">0 / ${MSG_MAX}</small></span><textarea id="msg" maxlength="${MSG_MAX}" rows="3"></textarea></label>
+    <fieldset><legend>Mood</legend><div class="pills">${MOODS.map((m, i) => `<label class="pill"><input type="radio" name="mood" value="${i}"><span>${m.emoji} ${m.name}</span></label>`).join('')}</div></fieldset>`,
+};
+
+function artThumb(st, i) {
+  const C = drinkColors(artAllowed(st) ? st : { ...st, drink: 3, milk: 1 }), id = ARTS[i].id, color = COLORS[st.color].hex;
+  let s = `<circle r="56" fill="${color}"/><circle r="56" fill="none" stroke="rgba(60,30,10,.18)" stroke-width="2"/>`;
+  s += `<circle r="49" fill="${id === 'none' || id === 'draw' ? C.foam : C.crema}"/>`;
+  if (id === 'none') s += `<circle r="45" fill="none" stroke="${C.crema}" stroke-width="7" opacity=".45"/>`;
+  else if (id === 'draw') s += st.drawing.length ? artMarkup('draw', C.foam, C.crema, st.drawing) : `<g transform="rotate(-40)"><rect x="-6" y="-26" width="12" height="40" rx="2" fill="#f6c75b" stroke="${OL}" stroke-width="2"/><path d="M-6 14 0 26 6 14Z" fill="#f3d9b5" stroke="${OL}" stroke-width="2" stroke-linejoin="round"/><rect x="-6" y="-32" width="12" height="7" rx="2" fill="#ff8fa3" stroke="${OL}" stroke-width="2"/></g>`;
+  else s += artMarkup(id, C.foam, C.crema);
+  return `<svg viewBox="-58 -58 116 116">${s}<circle r="49" fill="url(#thumbSurf)"/></svg>`;
+}
+function toppingThumb(i) {
+  const C = drinkColors({ ...state, drink: 3, milk: state.milk || 1 });
+  const flat = inner => `<svg viewBox="-56 -56 112 112"><circle r="52" fill="${C.foam}"/><circle r="52" fill="url(#thumbSurf)"/>${inner}</svg>`;
+  switch (TOPPINGS[i].id) {
+    case 'cinnamon': return flat(powder(seeded(3), 80, '#a0522d', .8));
+    case 'cocoa': return flat(`<circle r="44" fill="#4a2414" opacity=".2"/>` + powder(seeded(5), 100, '#3b1b0e', .75));
+    case 'caramel': return flat(caramelFlat());
+    case 'sprinkles': return flat(sprinkles(seeded(9), 26));
+    case 'cream': return `<svg viewBox="-56 -66 112 84">${creamMarkup()}</svg>`;
+    case 'marshmallow': return `<svg viewBox="-46 -30 92 50">${marshmallows(false)}</svg>`;
+    case 'cookie': return `<svg viewBox="-30 -20 60 36">${cookieMarkup(26)}</svg>`;
+    case 'stick': return `<svg viewBox="-56 -56 112 112"><g transform="rotate(55)">${stickMarkup()}</g><g transform="rotate(40) translate(14 0)">${stickMarkup()}</g></svg>`;
+  }
+  return '';
+}
+function renderThumbs() {
+  for (const el of $$('[data-thumb]')) {
+    const i = +el.dataset.i;
+    switch (el.dataset.thumb) {
+      case 'cup': el.innerHTML = renderCoffee({ ...state, cup: i, stickers: [], toppings: [] }, { prefix: 'tc' + i, scene: false, steam: false, stickers: false, viewBox: thumbBox(CUPS[i]), decorative: true }); break;
+      case 'drink': { const d = DRINKS[i]; el.innerHTML = renderCoffee({ ...state, cup: 1, drink: i, milk: milkIndex(d.milk), art: 0, stickers: [], toppings: [] }, { prefix: 'td' + i, scene: false, steam: false, stickers: false, viewBox: '96 120 208 224', decorative: true }); break; }
+      case 'art': el.innerHTML = artThumb(state, i); break;
+      case 'topping': if (!el.firstChild || el.dataset.milk !== String(state.milk)) { el.innerHTML = toppingThumb(i); el.dataset.milk = state.milk; } break;
+    }
+  }
+}
+function buildPanels() {
+  $('#globalDefs').innerHTML = diecutFilter('tray-dc') + `<radialGradient id="thumbSurf"><stop offset=".62" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".2"/></radialGradient>`;
+  $('#tabs').innerHTML = STEPS.map((s, i) => `<button type="button" role="tab" class="tab" id="tab-${s.id}" aria-controls="panel-${s.id}" aria-selected="false" tabindex="-1" data-step="${i}"><span class="n" aria-hidden="true">${i + 1}</span>${s.tab}</button>`).join('');
+  $('#steps').innerHTML = STEPS.map(s => `<section class="step" role="tabpanel" id="panel-${s.id}" aria-labelledby="tab-${s.id}" tabindex="-1" hidden><h2>${s.title}</h2><p class="sub">${s.sub}</p>${STEP_BODY[s.id]()}</section>`).join('');
+}
+function goStep(i, focusTab = false) {
+  step = clamp(i, 0, STEPS.length - 1); visited.add(step);
+  $$('.tab').forEach((t, j) => { const on = j === step; t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1; t.classList.toggle('done', visited.has(j) && !on); });
+  $$('.step').forEach((p, j) => { p.hidden = j !== step; });
+  $('#progressBar').style.transform = `scaleX(${(step + 1) / STEPS.length})`;
+  $('#progress').setAttribute('aria-valuenow', step + 1);
+  $('#stepCount').textContent = `${step + 1} / ${STEPS.length}`;
+  $('#backBtn').disabled = step === 0;
+  $('#nextBtn').textContent = step === STEPS.length - 1 ? 'Brew it ☕' : 'Next →';
+  $('#steps').scrollTop = 0;
+  const tab = $$('.tab')[step];
+  if (focusTab) tab.focus();
+  const hint = $('#stageHint');
+  hint.hidden = step !== 5;
+  hint.textContent = 'Tap a sticker in the tray, then drag it around the scene ✨';
+  if (step !== 5) selectSticker(-1);
+}
+function syncInputs() {
+  const setR = (name, v) => { const el = $(`input[name="${name}"][value="${v}"]`); if (el) el.checked = true; };
+  setR('cup', state.cup); setR('color', state.color); setR('drink', state.drink); setR('milk', state.milk); setR('art', state.art); setR('mood', state.mood);
+  $$('input[name="topping"]').forEach(el => { el.checked = state.toppings.includes(+el.value); });
+  $('#sugar').value = state.sugar;
+  $('#toName').value = state.to; $('#fromName').value = state.from; $('#msg').value = state.msg;
+  updateSugarUI(); updateMsgUI(); updateHints(); updateStickerUI(); renderPad(); renderThumbs();
+  document.body.dataset.mood = MOODS[state.mood].id;
+}
+function updateSugarUI() {
+  $('#sugarOut').textContent = state.sugar ? `${state.sugar} cube${state.sugar > 1 ? 's' : ''}` : 'No sugar';
+  $('#cubes').innerHTML = '<i></i>'.repeat(state.sugar);
+}
+function updateMsgUI() {
+  const n = [...state.msg].length, c = $('#msgCount');
+  c.textContent = `${n} / ${MSG_MAX}`; c.classList.toggle('warn', n > MSG_MAX - 15);
+  $('#msg').placeholder = MOODS[state.mood].msg;
+}
+function updateHints() {
+  const allowed = artAllowed(state), d = DRINKS[state.drink];
+  $('#artHint').hidden = allowed;
+  $('#artHintText').textContent = d.foam ? `Latte art needs milk foam, and this ${d.name.toLowerCase()} has no milk.` : `A ${d.name.toLowerCase()} has no milk foam to draw on.`;
+  $('#makeLatte').textContent = d.foam ? 'Add regular milk' : 'Make it a latte';
+  $('#artOpts').classList.toggle('muted', !allowed);
+  $('#creamHint').hidden = !(allowed && state.art > 0 && state.toppings.includes(2));
+  $('#drawBox').hidden = !(allowed && state.art === DRAW);
+}
+function saveDraftSoon() { clearTimeout(saveDraftSoon.t); saveDraftSoon.t = setTimeout(() => store.set('brewnote:draft:v1', JSON.stringify(pack(state))), 250); }
+function loadDraft() { const raw = store.get('brewnote:draft:v1'); if (!raw) return null; try { return unpack(JSON.parse(raw)); } catch { return null; } }
+
+function refreshPreview(kind, prev) {
+  const box = $('#preview');
+  box.innerHTML = renderCoffee(state, { prefix: 'pv', interactive: true, level: pv.level });
+  pvSvg = box.firstElementChild;
+  drawSelection();
+  if (kind) playChange(kind, prev);
+}
+function setState(patch, kind, msg) {
+  const prev = clone(state);
+  Object.assign(state, patch);
+  refreshPreview(kind, prev);
+  updateHints();
+  if (['color', 'drink', 'milk'].includes(kind) || kind === 'surprise') renderThumbs();
+  if (msg) announce(msg);
+  saveDraftSoon();
+}
+
+/* ---- builder animations ---- */
+function bounce(svg) { anim(svg?.querySelector('.cup-anim'), [{ transform: 'translateY(-20px) scale(.93,1.07)' }, { transform: 'translateY(0) scale(1.07,.93)', offset: .55 }, { transform: 'scale(.98,1.02)', offset: .8 }, { transform: 'none' }], { duration: 620, easing: 'ease-out' }); }
+async function pour(svg, st, owner, ms = 1300, seq = null) {
+  const getSvg = typeof svg === 'function' ? svg : () => svg;
+  const L = liquidPos(st, 1), d = DRINKS[st.drink], C = drinkColors(st);
+  const fx = getSvg()?.querySelector('.fx-in');
+  let stream = null;
+  if (fx && !reduced() && !seq?.skipped) {
+    fx.insertAdjacentHTML('beforeend', `<g><rect x="${CX - 4.5}" y="-60" width="9" height="${f1(L.y + 60)}" rx="4.5" fill="${C.layer(d.layers[0][0])}" style="transform-box:fill-box;transform-origin:50% 0"/></g>`);
+    stream = fx.lastElementChild.firstElementChild;
+    stream.animate([{ transform: 'scaleY(0)' }, { transform: 'scaleY(1)' }], { duration: 260, easing: 'ease-in' });
+  }
+  sound.pour();
+  owner.level = 0; applyLevel(getSvg(), st, 0);
+  await tween(owner, 0, 1, ms, v => { owner.level = v; applyLevel(getSvg(), st, v); }, ease.inOut, seq);
+  if (stream?.isConnected) {
+    stream.style.transformOrigin = '50% 100%';
+    const a = stream.animate([{ transform: 'scaleY(1)' }, { transform: 'scaleY(0)' }], { duration: 260, easing: 'ease-out', fill: 'forwards' });
+    a.onfinish = () => stream.parentNode?.remove();
+  }
+  const s = getSvg();
+  anim(s?.querySelector('.art-anim'), [{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'none' }], { duration: 600, easing: SPRING });
+  anim(s?.querySelector('[data-liq="top"] .tp-anim'), [{ opacity: 0 }, { opacity: 1 }], { duration: 400 });
+}
+function dustFall(svg, st, color) {
+  const fx = svg?.querySelector('.fx-in'); if (!fx || reduced()) return;
+  const L = liquidPos(st, pv.level);
+  for (let i = 0; i < 26; i++) {
+    const x = CX + rnd(-38, 38);
+    fx.insertAdjacentHTML('beforeend', `<circle cx="${f1(x)}" cy="0" r="${f1(rnd(1, 2))}" fill="${color}"/>`);
+    const el = fx.lastElementChild;
+    el.animate([{ transform: `translateY(${f1(L.y - 150)}px)`, opacity: 0 }, { opacity: 1, offset: .2 }, { transform: `translateY(${f1(L.y + rnd(-6, 6))}px)`, opacity: 0 }], { duration: 750, delay: rnd(0, 380), easing: 'ease-in', fill: 'both' }).onfinish = () => el.remove();
+  }
+}
+function dropSugar(svg, st, n) {
+  if (!svg || reduced()) return;
+  const fx = svg.querySelector('.fx-in'), top = svg.querySelector('.fx-top'), L = liquidPos(st, pv.level);
+  for (let i = 0; i < n; i++) {
+    const x = CX + rnd(-20, 20), delay = i * 170;
+    fx.insertAdjacentHTML('beforeend', `<g transform="translate(${f1(x)} 0)"><g class="fall"><rect x="-8" y="-8" width="16" height="16" rx="3" fill="#fffdf8" stroke="#e2d3bf" stroke-width="1.5"/><path d="M-4-3h6" stroke="#efe4d4" stroke-width="2"/></g></g>`);
+    const g = fx.lastElementChild;
+    g.firstElementChild.animate([{ transform: `translateY(${f1(L.y - 170)}px) rotate(0)` }, { transform: `translateY(${f1(L.y)}px) rotate(50deg)` }], { duration: 480, delay, easing: 'cubic-bezier(.55,0,.9,.55)', fill: 'both' }).onfinish = () => {
+      g.remove(); sound.plop();
+      // splash: a ripple on the surface and a few droplets that hop over the rim
+      fx.insertAdjacentHTML('beforeend', `<ellipse cx="${f1(x)}" cy="${f1(L.y)}" rx="8" ry="2.4" fill="none" stroke="#fff" stroke-width="1.6" style="transform-box:fill-box;transform-origin:50% 50%"/>`);
+      const rip = fx.lastElementChild;
+      rip.animate([{ transform: 'scale(.3)', opacity: .9 }, { transform: 'scale(3)', opacity: 0 }], { duration: 600, easing: 'ease-out', fill: 'both' }).onfinish = () => rip.remove();
+      for (let j = 0; j < 6; j++) {
+        const dx = rnd(-22, 22), dy = rnd(18, 40);
+        top.insertAdjacentHTML('beforeend', `<circle cx="${f1(x)}" cy="${f1(L.y)}" r="${f1(rnd(1.6, 3))}" fill="${drinkColors(st).surface}"/>`);
+        const dr = top.lastElementChild;
+        dr.animate([{ transform: 'translate(0,0)', opacity: 1 }, { transform: `translate(${f1(dx * .6)}px,${f1(-dy)}px)`, opacity: 1, offset: .5 }, { transform: `translate(${f1(dx)}px,${f1(-dy * .2)}px)`, opacity: 0 }], { duration: 520, easing: 'ease-out', fill: 'both' }).onfinish = () => dr.remove();
+      }
+    };
+  }
+}
+function toppingIn(svg, st, id) {
+  const els = $$(`.tp-${id} .tp-anim`, svg);
+  switch (id) {
+    case 'cinnamon': case 'cocoa':
+      dustFall(svg, st, id === 'cocoa' ? '#3b1b0e' : '#a0522d');
+      els.forEach(e => anim(e, [{ opacity: 0 }, { opacity: 1 }], { duration: 600, delay: 380 })); break;
+    case 'cream': els.forEach(e => anim(e, [{ transform: 'scale(.2,0) rotate(-14deg)', opacity: 0 }, { transform: 'scale(1.1,1.12) rotate(4deg)', opacity: 1, offset: .6 }, { transform: 'none' }], { duration: 760, easing: 'ease-out' })); break;
+    case 'caramel': $$(`.tp-caramel path`, svg).forEach(p => anim(p, [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 1000, easing: 'ease-in-out' })); break;
+    case 'marshmallow': $$('.tp-marshmallow .mm', svg).forEach((m, i) => anim(m, [{ transform: 'translateY(-80px)', opacity: 0 }, { transform: 'translateY(5px)', opacity: 1, offset: .65 }, { transform: 'translateY(-3px)', offset: .82 }, { transform: 'none' }], { duration: 760, delay: i * 90, easing: 'ease-in' })); break;
+    case 'sprinkles': els.forEach(e => anim(e, [{ transform: 'translateY(-50px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 520, easing: 'ease-in' })); break;
+    case 'cookie': els.forEach(e => anim(e, [{ transform: 'translateX(-70px) rotate(-50deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 620, easing: SPRING })); break;
+    case 'stick': els.forEach(e => anim(e, [{ transform: 'translateY(-110px) rotate(14deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 640, easing: SPRING })); break;
+  }
+  sound.pop();
+}
+const popFrames = [{ transform: 'scale(1.55) rotate(-12deg)', opacity: 0 }, { transform: 'scale(.9,1.1)', opacity: 1, offset: .45 }, { transform: 'scale(1.07,.93)', offset: .7 }, { transform: 'none' }];
+function stickerPop(svg, i, delay = 0, seq = null) {
+  const el = svg?.querySelector(`.sticker[data-i="${i}"] .st-anim`), o = { duration: 520, delay, easing: 'ease-out' };
+  return seq ? seq.anim(el, popFrames, o) : anim(el, popFrames, o);
+}
+function playChange(kind, prev) {
+  const svg = pvSvg;
+  switch (kind) {
+    case 'cup': bounce(svg); sound.pop(); break;
+    case 'color': anim(svg.querySelector('.cup-anim'), [{ transform: 'scale(1.04)' }, { transform: 'none' }], { duration: 360, easing: SPRING }); break;
+    case 'drink': pour(() => pvSvg, state, pv); break;
+    case 'surprise': bounce(svg); pour(() => pvSvg, state, pv); state.stickers.forEach((_, i) => stickerPop(pvSvg, i, 500 + i * 130)); break;
+    case 'intro': pour(() => pvSvg, state, pv, 1500); state.stickers.forEach((_, i) => stickerPop(pvSvg, i, 900 + i * 160)); break;
+    case 'milk': anim(svg.querySelector('[data-liq="surf"] > g'), [{ opacity: .4 }, { opacity: 1 }], { duration: 450 }); break;
+    case 'sugar': if (state.sugar > prev.sugar) dropSugar(svg, state, state.sugar - prev.sugar); break;
+    case 'art': anim(svg.querySelector('.art-anim'), [{ opacity: 0, transform: 'scale(.55) rotate(-20deg)' }, { opacity: 1, transform: 'none' }], { duration: 650, easing: SPRING }); break;
+    case 'toppings': state.toppings.filter(i => !prev.toppings.includes(i)).forEach(i => toppingIn(svg, state, TOPPINGS[i].id)); break;
+    case 'sticker-add': stickerPop(svg, state.stickers.length - 1); break;
+    case 'mood': anim(svg.querySelector('.anim-deco'), [{ opacity: 0, transform: 'translateY(-14px)' }, { opacity: 1, transform: 'none' }], { duration: 600, easing: SPRING }); break;
+  }
+}
+
+/* ---- latte-art drawing pad ---- */
+let liveStroke = null;
+const padMap = v => v / 63 * 100 - 50;
+function renderPad() {
+  const C = drinkColors(artAllowed(state) ? state : { ...state, drink: 3, milk: 1 });
+  $('#padRim').setAttribute('fill', COLORS[state.color].hex);
+  $('#padFoam').setAttribute('fill', C.foam);
+  $('#padStrokes').setAttribute('d', drawingD(state.drawing, padMap));
+  $('#padLive').setAttribute('d', '');
+  const left = 1 - inkUsed(state) / MAX_INK;
+  $('#inkBar').style.transform = `scaleX(${left})`;
+  $('#undoDraw').disabled = $('#clearDraw').disabled = !state.drawing.length;
+}
+function padPoint(e) {
+  const p = new DOMPoint(e.clientX, e.clientY).matrixTransform($('#pad').getScreenCTM().inverse());
+  let { x, y } = p; const d = Math.hypot(x, y);
+  if (d > 48) { x *= 48 / d; y *= 48 / d; }
+  return [x, y];
+}
+function segDist(p, a, b) { const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy; const t = L ? clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L, 0, 1) : 0; return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); }
+/** Ramer–Douglas–Peucker: drop points that are within eps of the line between their neighbours. */
+function rdp(pts, eps) {
+  if (pts.length < 3) return pts;
+  const a = pts[0], b = pts[pts.length - 1]; let idx = 0, max = 0;
+  for (let i = 1; i < pts.length - 1; i++) { const d = segDist(pts[i], a, b); if (d > max) { max = d; idx = i; } }
+  return max > eps ? rdp(pts.slice(0, idx + 1), eps).slice(0, -1).concat(rdp(pts.slice(idx), eps)) : [a, b];
+}
+function finishStroke() {
+  if (!liveStroke) return;
+  const raw = liveStroke; liveStroke = null;
+  let pts = rdp(raw.map(([x, y]) => [(x + 50) / 100 * 63, (y + 50) / 100 * 63]), .7).map(([x, y]) => [clamp(Math.round(x), 0, 63), clamp(Math.round(y), 0, 63)]);
+  pts = pts.filter((p, i) => i === 0 || p[0] !== pts[i - 1][0] || p[1] !== pts[i - 1][1]);
+  const left = MAX_INK - inkUsed(state);
+  if (left <= 0) { renderPad(); return; }
+  if (pts.length > left) { pts = pts.slice(0, left); toast('That used up the ink. Undo or clear to draw more.'); }
+  const drawing = [...state.drawing, pts];
+  setState({ drawing, art: DRAW }, null, 'Stroke added to your latte art');
+  syncArtRadio(); renderPad(); renderThumbs();
+}
+const syncArtRadio = () => { const el = $(`input[name="art"][value="${state.art}"]`); if (el) el.checked = true; };
+
+/* =====================================================================
+   stickers  — add, drag, scale/rotate handle, pinch, keyboard
+   ===================================================================== */
+const ST_MIN = .4, ST_MAX = 2.2;
+function clampSticker(k) { k.x = clamp(k.x, 6, VB - 6); k.y = clamp(k.y, 6, VB - 6); k.s = clamp(k.s, ST_MIN, ST_MAX); k.r = ((k.r + 540) % 360) - 180; }
+function updateStickerEl(i) {
+  const k = state.stickers[i], el = pvSvg?.querySelector(`.sticker[data-i="${i}"]`);
+  if (el && k) el.setAttribute('transform', stTransform(k));
+  drawSelection();
+}
+function drawSelection() {
+  const ov = pvSvg?.querySelector('.overlay'); if (!ov) return;
+  const k = state.stickers[selSticker];
+  if (!k) { ov.innerHTML = ''; return; }
+  const h = 50 * k.s * ST_BASE + 7; // half-size of the frame in scene units (sticker art box is 100 wide)
+  ov.innerHTML = `<g transform="translate(${f1(k.x)} ${f1(k.y)}) rotate(${Math.round(k.r)})"><rect class="sel-box" x="${f1(-h)}" y="${f1(-h)}" width="${f1(2 * h)}" height="${f1(2 * h)}" rx="10"/>
+<g class="h-rot" transform="translate(${f1(h)} ${f1(-h)})"><circle class="h-hit" r="22"/><circle class="h-vis" r="11"/><path class="h-ico" d="M-4.5 3A5 5 0 1 0-3.6-3.4M-3.6-3.4H.2M-3.6-3.4V.4"/></g>
+<g class="h-del" transform="translate(${f1(-h)} ${f1(-h)})"><circle class="h-hit" r="22"/><circle class="h-vis" r="11"/><path class="h-ico" d="M-4-4 4 4M4-4-4 4"/></g></g>`;
+}
+function selectSticker(i) {
+  selSticker = state.stickers[i] ? i : -1;
+  drawSelection();
+  const tools = $('#stTools'); if (tools) tools.hidden = selSticker < 0;
+}
+function updateStickerUI() {
+  const n = state.stickers.length;
+  $('#stCount').textContent = `${n} / ${MAX_ST} stickers`;
+  $('#tray').classList.toggle('full', n >= MAX_ST);
+  $('#clearStickers').disabled = !n;
+  $('#stTools').hidden = selSticker < 0;
+}
+function freeSpot() {
+  for (const [x, y] of shuffle(SPOTS)) if (state.stickers.every(k => Math.hypot(k.x - x, k.y - y) > 58)) return { x, y };
+  return { x: rnd(60, 340), y: rnd(60, 340) };
+}
+function addSticker(k, pos) {
+  if (state.stickers.length >= MAX_ST) { toast(`That's ${MAX_ST} stickers, the cup is fully decorated! 🎉`); return; }
+  const stickers = [...state.stickers, { k, x: pos.x, y: pos.y, s: .78, r: Math.round(rnd(-12, 12)) }];
+  clampSticker(stickers[stickers.length - 1]);
+  selSticker = stickers.length - 1;
+  setState({ stickers }, 'sticker-add', `${STICKERS[k].name} sticker added. ${stickers.length} of ${MAX_ST}.`);
+  sound.pop(); updateStickerUI();
+}
+function removeSticker(i, refocus = false) {
+  const k = state.stickers[i]; if (!k) return;
+  const el = pvSvg?.querySelector(`.sticker[data-i="${i}"] .st-anim`);
+  const done = () => {
+    selSticker = -1;
+    setState({ stickers: state.stickers.filter((_, j) => j !== i) }, null, `${STICKERS[k.k].name} sticker removed.`);
+    updateStickerUI();
+    if (refocus) (pvSvg.querySelector(`.sticker[data-i="${Math.min(i, state.stickers.length - 1)}"]`) || $('.tray-item')).focus();
+  };
+  const a = anim(el, [{ transform: 'none', opacity: 1 }, { transform: 'scale(0) rotate(30deg)', opacity: 0 }], { duration: 220, easing: 'ease-in', fill: 'forwards' });
+  a ? (a.onfinish = done) : done();
+}
+function nudgeSticker(i, fn) { const k = state.stickers[i]; if (!k) return; fn(k); clampSticker(k); updateStickerEl(i); saveDraftSoon(); }
+
+function bindStickers() {
+  const box = $('#preview'), ptrs = new Map();
+  let gesture = null;
+  box.addEventListener('pointerdown', e => {
+    if (!pvSvg || e.button > 0) return;
+    const p = toScene(pvSvg, e); ptrs.set(e.pointerId, p);
+    const k = state.stickers[selSticker];
+    // second finger on a selected sticker → pinch to scale + rotate
+    if (ptrs.size === 2 && k) {
+      const [a, b] = [...ptrs.values()];
+      gesture = { type: 'pinch', i: selSticker, s0: k.s, r0: k.r, d0: Math.hypot(b.x - a.x, b.y - a.y) || 1, a0: Math.atan2(b.y - a.y, b.x - a.x) };
+      box.setPointerCapture(e.pointerId); return;
+    }
+    const t = e.target;
+    if (t.closest('.h-del')) { e.preventDefault(); removeSticker(selSticker); return; }
+    if (t.closest('.h-rot') && k) {
+      // Handle math: remember the pointer's angle and distance from the sticker centre at grab time.
+      // While dragging, rotation += change in angle, and scale *= distance / starting distance.
+      gesture = { type: 'rot', i: selSticker, s0: k.s, r0: k.r, a0: Math.atan2(p.y - k.y, p.x - k.x), d0: Math.hypot(p.x - k.x, p.y - k.y) || 1 };
+      box.setPointerCapture(e.pointerId); e.preventDefault(); return;
+    }
+    const el = t.closest('.sticker');
+    if (el) {
+      const i = +el.dataset.i, s = state.stickers[i];
+      selectSticker(i);
+      gesture = { type: 'move', i, dx: p.x - s.x, dy: p.y - s.y, moved: false };
+      box.setPointerCapture(e.pointerId); e.preventDefault();
+      if (step !== 5) goStep(5);
+      return;
+    }
+    selectSticker(-1);
+  });
+  box.addEventListener('pointermove', e => {
+    if (!ptrs.has(e.pointerId) || !pvSvg) return;
+    const p = toScene(pvSvg, e); ptrs.set(e.pointerId, p);
+    if (!gesture) return;
+    const k = state.stickers[gesture.i]; if (!k) return;
+    if (gesture.type === 'pinch' && ptrs.size >= 2) {
+      const [a, b] = [...ptrs.values()];
+      k.s = gesture.s0 * Math.hypot(b.x - a.x, b.y - a.y) / gesture.d0;
+      k.r = gesture.r0 + (Math.atan2(b.y - a.y, b.x - a.x) - gesture.a0) * 180 / Math.PI;
+    } else if (gesture.type === 'rot') {
+      k.r = gesture.r0 + (Math.atan2(p.y - k.y, p.x - k.x) - gesture.a0) * 180 / Math.PI;
+      k.s = gesture.s0 * Math.hypot(p.x - k.x, p.y - k.y) / gesture.d0;
+    } else if (gesture.type === 'move') {
+      k.x = p.x - gesture.dx; k.y = p.y - gesture.dy; gesture.moved = true;
+    }
+    clampSticker(k); updateStickerEl(gesture.i);
+  });
+  const end = e => {
+    ptrs.delete(e.pointerId);
+    if (gesture && (ptrs.size === 0 || gesture.type === 'pinch')) {
+      const k = state.stickers[gesture.i];
+      if (k && gesture.type !== 'move') announce(`${STICKERS[k.k].name}: size ${Math.round(k.s * 100)}%, rotated ${Math.round(k.r)} degrees`);
+      gesture = null; saveDraftSoon();
+      if (pvSvg) pvSvg.setAttribute('aria-label', describe(state));
+    }
+  };
+  box.addEventListener('pointerup', end);
+  box.addEventListener('pointercancel', end);
+  box.addEventListener('focusin', e => { const el = e.target.closest?.('.sticker'); if (el) { selectSticker(+el.dataset.i); if (step !== 5) goStep(5); } });
+  box.addEventListener('keydown', e => {
+    const el = e.target.closest?.('.sticker'); if (!el) return;
+    const i = +el.dataset.i, big = e.shiftKey ? 20 : 5;
+    const act = {
+      ArrowLeft: k => { k.x -= big; }, ArrowRight: k => { k.x += big; }, ArrowUp: k => { k.y -= big; }, ArrowDown: k => { k.y += big; },
+      '+': k => { k.s += .1; }, '=': k => { k.s += .1; }, '-': k => { k.s -= .1; }, '_': k => { k.s -= .1; },
+      '[': k => { k.r -= 10; }, ']': k => { k.r += 10; },
+    }[e.key];
+    if (act) { e.preventDefault(); nudgeSticker(i, act); return; }
+    if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); removeSticker(i, true); }
+    if (e.key === 'Escape') { selectSticker(-1); el.blur(); }
+  });
+
+  // tray: tap/click adds at a free spot; mouse/pen can also drag a sticker straight onto the scene
+  const tray = $('#tray');
+  let drag = null, ghost = null, suppressClick = false;
+  tray.addEventListener('pointerdown', e => {
+    const b = e.target.closest('.tray-item');
+    if (!b || e.pointerType === 'touch' || e.button !== 0) return;
+    drag = { k: +b.dataset.k, x0: e.clientX, y0: e.clientY, id: e.pointerId, on: false };
+  });
+  window.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.on && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 6) {
+      drag.on = true;
+      ghost = document.createElement('div'); ghost.className = 'drag-ghost';
+      ghost.innerHTML = `<svg viewBox="-62 -62 124 124" aria-hidden="true"><g filter="url(#tray-dc)">${STICKERS[drag.k].art}</g></svg>`;
+      document.body.append(ghost);
+    }
+    if (drag.on) ghost.style.transform = `translate(${e.clientX - 39}px, ${e.clientY - 39}px) rotate(-6deg)`;
+  });
+  window.addEventListener('pointerup', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (drag.on) {
+      ghost?.remove(); ghost = null; suppressClick = true;
+      const r = pvSvg?.getBoundingClientRect();
+      if (r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) addSticker(drag.k, toScene(pvSvg, e));
+    }
+    drag = null;
+  });
+  tray.addEventListener('click', e => {
+    const b = e.target.closest('.tray-item'); if (!b) return;
+    if (suppressClick) { suppressClick = false; return; }
+    addSticker(+b.dataset.k, freeSpot());
+  });
+  $('#clearStickers').addEventListener('click', () => { selSticker = -1; setState({ stickers: [] }, null, 'All stickers removed.'); updateStickerUI(); });
+  $('#stTools').addEventListener('click', e => {
+    const a = e.target.closest('[data-st]')?.dataset.st; if (!a || selSticker < 0) return;
+    if (a === 'del') { removeSticker(selSticker); return; }
+    nudgeSticker(selSticker, { rotl: k => { k.r -= 15; }, rotr: k => { k.r += 15; }, smaller: k => { k.s -= .12; }, bigger: k => { k.s += .12; } }[a]);
+  });
+}
+
+function bindBuilder() {
+  const steps = $('#steps');
+  steps.addEventListener('change', e => {
+    const t = e.target, v = +t.value;
+    switch (t.name) {
+      case 'cup': setState({ cup: v }, 'cup', `Cup: ${CUPS[v].name}`); break;
+      case 'color': setState({ color: v }, 'color', `Color: ${COLORS[v].name}`); renderPad(); break;
+      case 'drink': { setState({ drink: v, milk: milkIndex(DRINKS[v].milk) }, 'drink', `Coffee: ${DRINKS[v].name}`); syncInputs(); break; }
+      case 'milk': setState({ milk: v }, 'milk', `Milk: ${MILKS[v].name}`); renderPad(); renderThumbs(); break;
+      case 'art': setState({ art: v }, 'art', `Latte art: ${ARTS[v].name}`); if (v === DRAW && artAllowed(state)) renderPad(); break;
+      case 'topping': {
+        const toppings = t.checked ? [...state.toppings, v].sort((a, b) => a - b) : state.toppings.filter(i => i !== v);
+        setState({ toppings }, 'toppings', `${TOPPINGS[v].name} ${t.checked ? 'added' : 'removed'}`); break;
+      }
+      case 'mood': setState({ mood: v }, 'mood', `Mood: ${MOODS[v].name}`); document.body.dataset.mood = MOODS[v].id; updateMsgUI(); break;
+    }
+  });
+  steps.addEventListener('input', e => {
+    const t = e.target;
+    if (t.id === 'sugar') { setState({ sugar: +t.value }, 'sugar'); updateSugarUI(); }
+    if (t.id === 'toName') { state.to = cleanLine(t.value, NAME_MAX); saveDraftSoon(); }
+    if (t.id === 'fromName') { state.from = cleanLine(t.value, NAME_MAX); saveDraftSoon(); }
+    if (t.id === 'msg') { state.msg = cleanMsg(t.value, MSG_MAX); updateMsgUI(); saveDraftSoon(); }
+  });
+  $('#makeLatte').addEventListener('click', () => {
+    const patch = DRINKS[state.drink].foam ? { milk: 1 } : { drink: 3, milk: 1 };
+    setState(patch, patch.drink != null ? 'drink' : 'milk', patch.drink != null ? 'Coffee: Latte' : 'Milk: Regular');
+    syncInputs();
+  });
+  $('#undoDraw').addEventListener('click', () => { setState({ drawing: state.drawing.slice(0, -1) }, null, 'Last stroke undone'); renderPad(); renderThumbs(); });
+  $('#clearDraw').addEventListener('click', () => { setState({ drawing: [] }, null, 'Drawing cleared'); renderPad(); renderThumbs(); });
+  const pad = $('#pad');
+  pad.addEventListener('pointerdown', e => {
+    if (inkUsed(state) >= MAX_INK) { toast('Out of ink! Undo or clear to draw more.'); return; }
+    pad.setPointerCapture(e.pointerId); liveStroke = [padPoint(e)];
+    $('#padLive').setAttribute('d', `M${f1(liveStroke[0][0])} ${f1(liveStroke[0][1])}l0 0`);
+  });
+  pad.addEventListener('pointermove', e => {
+    if (!liveStroke) return;
+    const p = padPoint(e), l = liveStroke[liveStroke.length - 1];
+    if (Math.hypot(p[0] - l[0], p[1] - l[1]) > .9) { liveStroke.push(p); $('#padLive').setAttribute('d', 'M' + liveStroke.map(([x, y]) => `${f1(x)} ${f1(y)}`).join('L')); }
+  });
+  pad.addEventListener('pointerup', finishStroke);
+  pad.addEventListener('pointercancel', finishStroke);
+
+  $('#tabs').addEventListener('click', e => { const t = e.target.closest('.tab'); if (t) goStep(+t.dataset.step); });
+  $('#tabs').addEventListener('keydown', e => {
+    const map = { ArrowRight: step + 1, ArrowLeft: step - 1, Home: 0, End: STEPS.length - 1 };
+    if (e.key in map) { e.preventDefault(); goStep((map[e.key] + STEPS.length) % STEPS.length, true); }
+  });
+  $('#backBtn').addEventListener('click', () => goStep(step - 1));
+  $('#nextBtn').addEventListener('click', () => step === STEPS.length - 1 ? brew() : goStep(step + 1));
+  $('#surpriseBtn').addEventListener('click', surprise);
+  $('#resetBtn').addEventListener('click', () => {
+    const keep = { to: state.to, from: state.from, msg: state.msg };
+    state = { ...defaultState(), ...keep }; selSticker = -1;
+    syncInputs(); refreshPreview('intro'); announce('Back to the default latte'); saveDraftSoon();
+  });
+  $('#sheetHandle').addEventListener('click', () => {
+    const up = $('#view-builder').classList.toggle('sheet-up');
+    $('#sheetHandle').setAttribute('aria-expanded', up);
+  });
+}
+function surprise() {
+  const drink = rint(DRINKS.length), d = DRINKS[drink];
+  const cup = d.iced ? pickR([1, 2, 4]) : rint(CUPS.length);
+  const milk = d.milk === 'none' ? 0 : pickR([1, 1, 2, 3]);
+  const art = d.foam ? pickR([1, 2, 3, 4, 5]) : 0;
+  const pool = d.id === 'chocolate' || d.id === 'mocha' ? [2, 3, 1, 5, 4] : d.iced ? [4, 6] : d.foam ? [0, 1, 4, 5, 6, 7] : [6, 7, 0];
+  let toppings = shuffle(pool).slice(0, 1 + rint(Math.min(3, pool.length)));
+  if (toppings.includes(0) && toppings.includes(1)) toppings = toppings.filter(i => i !== 1);
+  if (art && toppings.includes(2) && Math.random() < .6) toppings = toppings.filter(i => i !== 2);
+  const spots = shuffle(SPOTS), picks = shuffle(STICKERS.map((_, i) => i)).slice(0, 2 + rint(2));
+  const stickers = picks.map((k, i) => ({ k, x: spots[i][0], y: spots[i][1], s: +rnd(.6, .95).toFixed(2), r: Math.round(rnd(-16, 16)) }));
+  selSticker = -1;
+  setState({ cup, color: rint(COLORS.length), drink, milk, sugar: rint(4), art, drawing: [], toppings: toppings.sort((a, b) => a - b), stickers }, 'surprise', `Surprise! ${drinkName({ ...state, cup, drink, milk, art, toppings, drawing: [] })}`);
+  syncInputs();
+}
+function showBuilder(intro = false) {
+  seq?.skip();
+  setView('builder');
+  syncInputs();
+  pv.level = intro ? 0 : 1;
+  refreshPreview(intro ? 'intro' : null);
+  goStep(step);
+}
+
+/* =====================================================================
+   result  — serving animation, note, receipt, sip, share tools
+   ===================================================================== */
+let resState = null, resSvg = null, seq = null, sipsLeft = 5, resMode = 'sender', currentLink = '';
+const rs = { level: 1 };
+/** A skippable sequence: skip() finishes every running animation and makes waits resolve at once (fast-forward). */
+function makeSeq() {
+  const anims = new Set(), timers = new Set(), waiters = new Set();
+  const s = {
+    skipped: false, done: false,
+    anim(el, frames, opts) { if (s.skipped) return null; const a = anim(el, frames, opts); if (a) { anims.add(a); a.finished.then(() => anims.delete(a), () => {}); } return a; },
+    wait(ms) { if (s.skipped || reduced()) return Promise.resolve(); return new Promise(r => { const t = setTimeout(() => { timers.delete(t); waiters.delete(r); r(); }, ms); timers.add(t); waiters.add(r); }); },
+    skip() { if (s.skipped) return; s.skipped = true; anims.forEach(a => { try { a.finish(); } catch { /* already gone */ } }); timers.forEach(clearTimeout); waiters.forEach(r => r()); },
+  };
+  return s;
+}
+function renderResultScene(bag = false) {
+  $('#resultScene').innerHTML = renderCoffee(resState, { prefix: 'rs', level: rs.level, bag });
+  resSvg = $('#resultScene svg');
+  if (bag) {
+    resSvg.classList.add('is-bagged');
+    const label = resSvg.querySelector('.bag-label'), text = `For ${resState.to || 'you'} ☕`;
+    label.textContent = text; // textContent: the name comes from the URL
+    label.setAttribute('font-size', clamp(26 - [...text].length * .45, 14, 24).toFixed(1));
+  }
+  if (sipsLeft === 0) resSvg.classList.add('no-steam');
+}
+function fillResultText(st) {
+  const to = st.to || 'you', from = st.from || 'a friend', msg = st.msg || MOODS[st.mood].msg;
+  $('#drinkName').textContent = drinkName(st);
+  $('#fromTo').textContent = `From ${from} to ${to}`;
+  $('#noteTo').textContent = to;
+  $('#noteFrom').textContent = from;
+  $('#noteGhost').textContent = msg;
+  $('#noteTyped').textContent = msg;
+  $('#resEyebrow').textContent = resMode === 'sender' ? 'Brewnote café · ready to send' : `Brewnote café · ${MOODS[st.mood].name.toLowerCase()}`;
+  buildReceipt(st);
+}
+function buildReceipt(st) {
+  const box = $('#receipt'); box.textContent = '';
+  const d = DRINKS[st.drink], cup = CUPS[st.cup], m = MOODS[st.mood];
+  const add = (cls, text) => { const p = document.createElement('div'); p.className = cls; p.textContent = text; box.append(p); };
+  const row = (l, r = '', big = false) => {
+    const p = document.createElement('div'); p.className = 'r-row' + (big ? ' big' : '');
+    const a = document.createElement('span'); a.className = 'l'; a.textContent = l;
+    const dots = document.createElement('span'); dots.className = 'dots';
+    const b = document.createElement('span'); b.className = 'r'; b.textContent = r;
+    p.append(a, dots, b); box.append(p);
+  };
+  const order = (fnv(JSON.stringify(pack(st))) % 46656).toString(36).toUpperCase().padStart(3, '0');
+  const date = new Date(st.day * 864e5).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  add('r-title', 'BREWNOTE CAFÉ');
+  add('r-center', '★ virtual coffee co. ★');
+  add('r-center', `order #${order} · ${date}`);
+  add('r-sep', '');
+  row(`1 × ${d.name}`, MILKS[st.milk].id === 'none' ? 'black' : `${MILKS[st.milk].name.toLowerCase()} milk`);
+  row(st.sugar ? `${st.sugar} × sugar` : '0 × sugar', st.sugar ? 'sweet' : 'sweet enough');
+  row(`1 × ${cup.name.toLowerCase()}`, COLORS[st.color].name.toLowerCase());
+  if (artShown(st)) row('latte art', st.art === DRAW ? 'hand-drawn' : ARTS[st.art].name.toLowerCase());
+  st.toppings.forEach(i => row(`+ ${TOPPINGS[i].name.toLowerCase()}`, 'free'));
+  if (st.stickers.length) row(`${st.stickers.length} × sticker${st.stickers.length > 1 ? 's' : ''}`, 'hand-placed');
+  row('for', st.to || 'you');
+  row('from', st.from || 'a friend');
+  add('r-sep', '');
+  row('extra love', '∞', true);
+  row(m.line[0], m.line[1]);
+  row('price', 'free', true);
+  add('r-center', "(it's virtual)");
+  const bc = document.createElement('div'); bc.className = 'barcode'; bc.setAttribute('aria-hidden', 'true'); box.append(bc);
+  add('r-center', 'thank you, come again ☕');
+}
+function renderSips() {
+  $('#sips').innerHTML = Array.from({ length: 5 }, (_, i) => `<i class="${i < sipsLeft ? '' : 'gone'}"></i>`).join('');
+  $('#sipBtn').disabled = sipsLeft === 0;
+}
+async function showResult(st, mode) {
+  seq?.skip();
+  resState = st; resMode = mode; sipsLeft = 5;
+  setView('result');
+  document.body.dataset.mood = MOODS[st.mood].id;
+  const view = $('#view-result');
+  view.classList.toggle('is-sender', mode === 'sender');
+  $('#shareBox').hidden = mode !== 'sender';
+  $('#recvActions').hidden = mode !== 'receiver';
+  $('#emptyMsg').hidden = true;
+  $('#resStage').classList.remove('can-sip');
+  fillResultText(st); renderSips();
+  view.classList.add('hide-note', 'hide-side');
+  if (mode === 'sender') {
+    rs.level = 0; renderResultScene(false);
+    resSvg.classList.add('hide-stickers');
+    currentLink = await shareLink(st);
+    fillShare(st, currentLink);
+    runSender();
+  } else {
+    rs.level = 1; renderResultScene(true);
+    $('#drinkName').textContent = "You've got a coffee! ☕";
+    $('#fromTo').textContent = `From ${st.from || 'a friend'}`;
+    const bag = $('#bagBtn'); bag.hidden = false;
+    bag.setAttribute('aria-label', `Open the bag: a coffee for ${st.to || 'you'}`);
+  }
+}
+function fillShare(st, url) {
+  const text = `I bought you a coffee ☕ ${drinkName(st)}. Open it here:`, enc = encodeURIComponent;
+  $('#linkInput').value = url;
+  $('#fileNote').hidden = location.protocol !== 'file:';
+  $('#waLink').href = `https://wa.me/?text=${enc(`${text} ${url}`)}`;
+  $('#tgLink').href = `https://t.me/share/url?url=${enc(url)}&text=${enc(text)}`;
+  $('#xLink').href = `https://x.com/intent/tweet?text=${enc(text)}&url=${enc(url)}`;
+  $('#mailLink').href = `mailto:?subject=${enc(`A coffee for ${st.to || 'you'} ☕`)}&body=${enc(`${text}\n\n${url}`)}`;
+  $('#nativeShare').hidden = !navigator.share;
+  renderQR(url);
+}
+async function revealCard(s, typeMs) {
+  const view = $('#view-result');
+  $('#drinkName').textContent = drinkName(resState);
+  $('#fromTo').textContent = `From ${resState.from || 'a friend'} to ${resState.to || 'you'}`;
+  s.anim($('.card-head'), [{ opacity: 0, transform: 'translateY(-8px)' }, { opacity: 1, transform: 'none' }], { duration: 450 });
+  view.classList.remove('hide-note');
+  s.anim($('#note'), [{ opacity: 0, transform: 'translateY(70px) rotate(-6deg)' }, { opacity: 1, transform: 'rotate(-1.4deg)' }], { duration: 700, easing: SPRING });
+  await s.wait(350);
+  await typeText($('#noteTyped'), $('#noteGhost').textContent, s, typeMs);
+  view.classList.remove('hide-side');
+  s.anim($('#resultSide'), [{ opacity: 0, transform: 'translateY(20px)' }, { opacity: 1, transform: 'none' }], { duration: 550, easing: 'ease-out' });
+}
+async function typeText(el, text, s, ms) {
+  if (reduced() || s.skipped) { el.textContent = text; return; }
+  const chars = [...text], step = Math.min(ms, 1800 / Math.max(1, chars.length));
+  el.textContent = ''; el.classList.add('typing');
+  for (const ch of chars) { if (s.skipped) break; el.textContent += ch; await s.wait(step); }
+  el.textContent = text; el.classList.remove('typing');
+}
+function finishSeq(s) {
+  s.done = true;
+  $('#skipBtn').hidden = true;
+  $('#view-result').classList.remove('hide-note', 'hide-side');
+  resSvg?.classList.remove('is-bagged', 'hide-stickers');
+  resSvg?.querySelector('.bag')?.remove();
+  $('#noteTyped').textContent = $('#noteGhost').textContent;
+  $('#noteTyped').classList.remove('typing');
+  $('#resStage').classList.add('can-sip');
+}
+async function runSender() {
+  const s = seq = makeSeq(); $('#skipBtn').hidden = false;
+  await pour(() => resSvg, resState, rs, 1500, s);
+  resSvg?.classList.remove('hide-stickers');
+  resState.stickers.forEach((_, i) => stickerPop(resSvg, i, i * 120, s));
+  await s.wait(resState.stickers.length * 120 + 200);
+  await revealCard(s, 22);
+  if (!s.skipped) { celebrate(resState, .55); sound.ding(); }
+  finishSeq(s);
+}
+async function openBag() {
+  if (seq && !seq.done && seq.kind === 'bag') return;
+  const s = seq = makeSeq(); s.kind = 'bag';
+  $('#bagBtn').hidden = true; $('#skipBtn').hidden = false;
+  const svg = resSvg; sound.pop();
+  s.anim(svg.querySelector('.bag-flap-anim'), [{ transform: 'none', opacity: 1 }, { transform: 'translate(-8px,-56px) rotate(-26deg)', opacity: 0 }], { duration: 560, easing: 'cubic-bezier(.3,.7,.4,1)', fill: 'forwards' });
+  await s.wait(260);
+  s.anim(svg.querySelector('.bag-anim'), [{ transform: 'none', opacity: 1 }, { transform: 'translateY(60px) scale(.9)', opacity: 0 }], { duration: 520, easing: 'ease-in', fill: 'forwards' });
+  svg.classList.remove('is-bagged');
+  svg.classList.add('hide-stickers');
+  s.anim(svg.querySelector('.cup-layer'), [{ transform: 'translateY(60px) scale(.88)', opacity: 0 }, { transform: 'translateY(-10px) scale(1.02)', opacity: 1, offset: .7 }, { transform: 'none' }], { duration: 760, delay: 140, easing: 'ease-out' });
+  await s.wait(820);
+  svg.querySelector('.bag')?.remove();
+  svg.classList.remove('hide-stickers');
+  resState.stickers.forEach((_, i) => { stickerPop(svg, i, i * 150, s); if (!s.skipped) setTimeout(() => !s.skipped && sound.pop(), i * 150); });
+  await s.wait(resState.stickers.length * 150 + 250);
+  await revealCard(s, 34);
+  if (!s.skipped) { celebrate(resState, 1); sound.ding(); }
+  finishSeq(s);
+  $('#sipBtn').focus({ preventScroll: true });
+}
+function heartShape() { try { return window.confetti.shapeFromPath({ path: 'M50 88C20 66 4 48 4 30C4 16 15 6 28 6C38 6 46 12 50 20C54 12 62 6 72 6C85 6 96 16 96 30C96 48 80 66 50 88Z' }); } catch { return null; } }
+function celebrate(st, strength = 1) {
+  if (reduced() || typeof window.confetti !== 'function') return;
+  const m = MOODS[st.mood], r = $('#resStage').getBoundingClientRect();
+  const origin = { x: (r.left + r.width / 2) / innerWidth, y: clamp((r.top + r.height * .45) / innerHeight, .1, .9) };
+  const heart = heartShape();
+  const base = { origin, colors: m.colors, disableForReducedMotion: true, zIndex: 150, ticks: 200 };
+  const n = Math.round(80 * strength);
+  switch (m.burst) {
+    case 'hearts': window.confetti({ ...base, particleCount: n, spread: 80, startVelocity: 34, scalar: 1.5, shapes: heart ? [heart] : ['circle'] }); break;
+    case 'stars': window.confetti({ ...base, particleCount: n, spread: 100, startVelocity: 40, scalar: 1.3, shapes: ['star'] }); break;
+    case 'confetti': window.confetti({ ...base, particleCount: n * 1.4, spread: 110, startVelocity: 45 }); window.confetti({ ...base, particleCount: n * .5, spread: 60, startVelocity: 55, shapes: ['star'] }); break;
+    case 'sun': window.confetti({ ...base, particleCount: n, spread: 120, startVelocity: 30, shapes: ['circle'], scalar: 1.2 }); break;
+    default: window.confetti({ ...base, particleCount: Math.round(n * .5), spread: 60, startVelocity: 22, gravity: .55, scalar: 1.4, shapes: heart ? [heart] : ['circle'] });
+  }
+}
+async function sip() {
+  if (!resSvg || (seq && !seq.done) || sipsLeft <= 0) return;
+  sipsLeft--; sound.slurp(); renderSips();
+  anim(resSvg.querySelector('.cup-anim'), [{ transform: 'none' }, { transform: 'rotate(-6deg) translateY(-8px)', offset: .4 }, { transform: 'rotate(2deg)', offset: .75 }, { transform: 'none' }], { duration: 720, easing: 'ease-in-out' });
+  anim($('#slurp'), [{ opacity: 0, transform: 'translateY(10px) scale(.6)' }, { opacity: 1, transform: 'translateY(-6px) scale(1.05)', offset: .3 }, { opacity: 1, transform: 'translateY(-14px)', offset: .75 }, { opacity: 0, transform: 'translateY(-24px)' }], { duration: 1100, easing: 'ease-out' });
+  $('#sipStatus').textContent = sipsLeft ? `Slurp! ${sipsLeft} sip${sipsLeft > 1 ? 's' : ''} left.` : 'All gone. Thank you for the coffee!';
+  await tween(rs, rs.level, sipsLeft / 5, 650, v => { rs.level = v; applyLevel(resSvg, resState, v); }, ease.out);
+  if (sipsLeft === 0) {
+    resSvg.classList.add('no-steam');
+    $('#emptyMsg').hidden = false;
+    anim($('#emptyMsg'), [{ opacity: 0, transform: 'translateY(20px)' }, { opacity: 1, transform: 'none' }], { duration: 500, easing: SPRING });
+    celebrate({ ...resState, mood: 0 }, .5);
+    $('#refillBtn').focus({ preventScroll: true });
+  }
+}
+async function refill() {
+  sipsLeft = 5; renderSips(); $('#emptyMsg').hidden = true;
+  resSvg.classList.remove('no-steam');
+  $('#sipStatus').textContent = 'Refilled! 5 sips.';
+  await pour(() => resSvg, resState, rs, 1100);
+  $('#sipBtn').focus({ preventScroll: true });
+}
+
+function bindResult() {
+  $('#bagBtn').addEventListener('click', openBag);
+  $('#skipBtn').addEventListener('click', e => { e.stopPropagation(); seq?.skip(); });
+  $('#view-result').addEventListener('pointerdown', e => { if (seq && !seq.done && !e.target.closest('#bagBtn, #skipBtn')) seq.skip(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && seq && !seq.done && document.body.dataset.view === 'result') seq.skip(); });
+  $('#resultScene').addEventListener('click', () => { if ($('#resStage').classList.contains('can-sip')) sip(); });
+  $('#sipBtn').addEventListener('click', sip);
+  $('#refillBtn').addEventListener('click', refill);
+  $('#copyBtn').addEventListener('click', async () => {
+    const ok = await copyText(currentLink, $('#linkInput'));
+    toast(ok ? 'Copied! Now paste it to your friend ☕' : 'Press Ctrl+C / ⌘C to copy the selected link');
+    if (ok) { $('#copyBtn').textContent = 'Copied ✓'; setTimeout(() => { $('#copyBtn').textContent = 'Copy link'; }, 1800); }
+  });
+  $('#linkInput').addEventListener('focus', e => e.target.select());
+  $('#nativeShare').addEventListener('click', async () => {
+    try { await navigator.share({ title: 'A coffee for you ☕', text: `I bought you a coffee ☕ ${drinkName(resState)}`, url: currentLink }); } catch { /* cancelled */ }
+  });
+  $('#pngBtn').addEventListener('click', async () => {
+    const b = $('#pngBtn'); b.disabled = true; b.textContent = 'Brewing image…';
+    try { await exportPNG(resState); toast('Image saved ☕'); } catch (err) { console.warn(err); toast('Sorry, the image could not be made in this browser.'); }
+    b.disabled = false; b.textContent = 'Download image';
+  });
+  $('#previewBtn').addEventListener('click', () => window.open(currentLink, '_blank', 'noopener'));
+  $('#editBtn').addEventListener('click', () => showBuilder());
+  $('#sendBackBtn').addEventListener('click', () => {
+    const st = defaultState(); st.to = resState.from; st.from = resState.to;
+    clearHash(); state = st; step = 0; visited.clear(); visited.add(0); selSticker = -1;
+    showBuilder(true); toast('Names swapped. Now brew one back! ☕');
+  });
+  $('#makeOwnBtn').addEventListener('click', makeOwn);
+  $('#spillMakeBtn').addEventListener('click', makeOwn);
+}
+function makeOwn() { clearHash(); state = loadDraft() || defaultState(); step = 0; showBuilder(true); }
+function brew() {
+  state.day = today(); saveDraftSoon(); selSticker = -1;
+  showResult(clone(state), 'sender');
+}
+
+/* =====================================================================
+   app  — routing, theme, sound, startup
+   ===================================================================== */
+function setView(name) {
+  for (const v of ['builder', 'result', 'spilled']) $(`#view-${v}`).hidden = v !== name;
+  document.body.dataset.view = name;
+  window.scrollTo(0, 0);
+}
+const clearHash = () => history.replaceState(null, '', location.pathname + location.search);
+async function route() {
+  const h = location.hash;
+  if (h.startsWith('#c=')) {
+    try {
+      const st = await decodeState(decodeURIComponent(h.slice(3)));
+      await showResult(st, 'receiver');
+    } catch (err) {
+      console.info('Brewnote: could not read this coffee link:', err.message);
+      seq?.skip(); setView('spilled'); document.body.dataset.mood = 'cozy';
+    }
+    return;
+  }
+  state = loadDraft() || defaultState();
+  showBuilder(true);
+}
+const ICONS = {
+  moon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>',
+  sun: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+  soundOn: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>',
+  soundOff: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="m17 9 5 6M22 9l-5 6"/></svg>',
+};
+function updateTopButtons() {
+  const dark = currentTheme() === 'dark', t = $('#themeBtn'), s = $('#soundBtn');
+  t.innerHTML = dark ? ICONS.sun : ICONS.moon; t.setAttribute('aria-pressed', dark); t.title = dark ? 'Day café' : 'Night café';
+  s.innerHTML = sound.on ? ICONS.soundOn : ICONS.soundOff; s.setAttribute('aria-pressed', sound.on); s.title = sound.on ? 'Sound on' : 'Sound off';
+  document.querySelector('meta[name="theme-color"]').content = dark ? '#1b130f' : '#f7efe3';
+}
+function rerenderScenes() {
+  if (document.body.dataset.view === 'builder') refreshPreview();
+  if (document.body.dataset.view === 'result' && resState) {
+    const bagged = !!resSvg?.classList.contains('is-bagged');
+    if (!bagged) seq?.skip();
+    renderResultScene(bagged);
+  }
+  renderThumbs();
+}
+function init() {
+  buildPanels(); bindBuilder(); bindStickers(); bindResult();
+  updateTopButtons();
+  $('#themeBtn').addEventListener('click', () => {
+    const t = currentTheme() === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = t; store.set('brewnote:theme', t);
+    updateTopButtons(); rerenderScenes(); announce(t === 'dark' ? 'Night café on' : 'Day café on');
+  });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => {
+    if (store.get('brewnote:theme')) return;
+    document.documentElement.dataset.theme = e.matches ? 'dark' : 'light'; updateTopButtons(); rerenderScenes();
+  });
+  $('#soundBtn').addEventListener('click', () => { sound.on = !sound.on; store.set('brewnote:sound', sound.on ? '1' : '0'); updateTopButtons(); sound.pop(); });
+  $('#homeLink').addEventListener('click', e => { e.preventDefault(); if (location.hash) clearHash(); state = loadDraft() || state; showBuilder(); });
+  $('#qrLib').addEventListener('load', () => { if (currentLink && resMode === 'sender') renderQR(currentLink); });
+  window.addEventListener('hashchange', route);
+  route();
+}
+init();
+</script>
+</body>
+</html>
