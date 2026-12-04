@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Tasklane settings</title>
+    <link rel="stylesheet" href="options.css" />
+    <script type="module" src="options.js"></script>
+  </head>
+  <body>
+    <header class="page-header">
+      <div class="wrap">
+        <img src="icons/icon48.png" alt="" width="32" height="32" class="logo" />
+        <div>
+          <h1>Tasklane</h1>
+          <p class="tagline">Your GitHub Projects tasks, one click away.</p>
+        </div>
+        <nav class="page-nav" aria-label="Sections">
+          <a href="#account">Account</a>
+          <a href="#projects">Projects</a>
+          <a href="#preferences">Preferences</a>
+          <a href="#data">Data</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <!-- Account -->
+      <section class="card" id="account" aria-labelledby="account-title">
+        <div class="card-head">
+          <h2 id="account-title">GitHub account</h2>
+          <span class="pill" id="account-pill">Not connected</span>
+        </div>
+
+        <div class="connected" id="connected" hidden>
+          <img class="connected-avatar" id="connected-avatar" alt="" width="48" height="48" />
+          <div class="connected-text">
+            <p class="connected-name">Connected as <strong id="connected-login"></strong></p>
+            <p class="muted" id="connected-detail"></p>
+          </div>
+          <div class="connected-actions">
+            <button type="button" class="btn" id="replace-token">Replace token</button>
+            <button type="button" class="btn btn--danger" id="disconnect">Disconnect</button>
+          </div>
+        </div>
+        <p class="notice notice--warn" id="account-warning" hidden></p>
+
+        <form id="token-form" class="token-form" novalidate>
+          <p>
+            Tasklane reads your projects with a <strong>personal access token</strong>. The token is stored only in this
+            browser (<code>chrome.storage.local</code>) and is sent only to <code>api.github.com</code>.
+          </p>
+
+          <details class="howto" open>
+            <summary>Classic token <span class="tag">recommended</span></summary>
+            <ol>
+              <li>
+                Open <a id="classic-token-link" target="_blank" rel="noopener noreferrer">Create a classic token on GitHub</a>.
+                The right scopes are already ticked.
+              </li>
+              <li>
+                Keep these scopes: <code>project</code> (read and write), <code>repo</code> (to read issues in private
+                repositories; <code>public_repo</code> is enough if all your repos are public) and <code>read:org</code>.
+              </li>
+              <li>Choose an expiration, click <em>Generate token</em> and copy it.</li>
+            </ol>
+          </details>
+
+          <details class="howto">
+            <summary>Fine-grained token</summary>
+            <ol>
+              <li>Open <a id="fine-token-link" target="_blank" rel="noopener noreferrer">Create a fine-grained token</a>.</li>
+              <li><em>Resource owner</em>: the organization that owns the project.</li>
+              <li><em>Repository access</em>: all repositories, or the ones whose issues are on your board.</li>
+              <li>
+                <em>Organization permissions</em> → <strong>Projects: Read and write</strong>. <em>Repository permissions</em> →
+                <strong>Issues: Read</strong> and <strong>Pull requests: Read</strong>.
+              </li>
+              <li>Some organizations block fine-grained tokens or need an admin to approve them. If that happens, use a classic token.</li>
+            </ol>
+          </details>
+
+          <p class="notice">
+            <strong>Organization uses SAML single sign-on?</strong> After creating the token, open your
+            <a id="tokens-page-link" target="_blank" rel="noopener noreferrer">tokens page</a>, click
+            <em>Configure SSO</em> next to the token and <em>Authorize</em> the organization.
+          </p>
+
+          <label class="field-label" for="token-input">Token</label>
+          <div class="token-row">
+            <input
+              id="token-input"
+              type="password"
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck="false"
+              placeholder="ghp_…  or  github_pat_…"
+              aria-describedby="token-status"
+            />
+            <button type="button" class="btn" id="toggle-token" aria-pressed="false" aria-controls="token-input">Show</button>
+          </div>
+          <div class="row-actions">
+            <button type="submit" class="btn btn--primary" id="save-token">Test &amp; save</button>
+            <button type="button" class="btn" id="cancel-token" hidden>Cancel</button>
+          </div>
+          <p class="status" id="token-status" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+
+      <!-- Projects -->
+      <section class="card" id="projects" aria-labelledby="projects-title">
+        <div class="card-head">
+          <h2 id="projects-title">Projects</h2>
+          <span class="pill" id="projects-pill">0</span>
+        </div>
+        <p class="muted">
+          Paste the link of a GitHub Projects board. Any of these work:
+          <code>github.com/orgs/&lt;org&gt;/projects/&lt;n&gt;</code>,
+          <code>…/projects/&lt;n&gt;/views/&lt;v&gt;</code>,
+          <code>github.com/users/&lt;user&gt;/projects/&lt;n&gt;</code>.
+        </p>
+        <form id="add-form" class="add-form" novalidate>
+          <label class="sr-only" for="project-url">Project link</label>
+          <input
+            id="project-url"
+            type="text"
+            inputmode="url"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="https://github.com/orgs/acme/projects/5"
+            aria-describedby="add-status"
+          />
+          <button type="submit" class="btn btn--primary" id="add-btn">Add project</button>
+        </form>
+        <p class="status" id="add-status" role="status" aria-live="polite"></p>
+
+        <ul class="project-list" id="project-list" aria-label="Your projects"></ul>
+        <p class="empty-note" id="projects-empty">No projects yet. Add one above to see your tasks.</p>
+      </section>
+
+      <!-- Preferences -->
+      <section class="card" id="preferences" aria-labelledby="prefs-title">
+        <div class="card-head">
+          <h2 id="prefs-title">Preferences</h2>
+          <span class="status status--inline" id="prefs-status" role="status" aria-live="polite"></span>
+        </div>
+
+        <div class="pref">
+          <div class="pref-text">
+            <label for="pref-refresh">Auto-refresh</label>
+            <p class="muted">How often Tasklane checks GitHub in the background.</p>
+          </div>
+          <select id="pref-refresh">
+            <option value="0">Off</option>
+            <option value="5">Every 5 minutes</option>
+            <option value="15">Every 15 minutes</option>
+            <option value="30">Every 30 minutes</option>
+          </select>
+        </div>
+
+        <div class="pref">
+          <div class="pref-text">
+            <label for="pref-badge">Toolbar badge</label>
+            <p class="muted">The number shown on the Tasklane icon.</p>
+          </div>
+          <div class="pref-controls">
+            <select id="pref-badge">
+              <option value="none">Nothing</option>
+              <option value="open">All my open tasks</option>
+              <option value="status">Tasks in one status…</option>
+            </select>
+            <select id="pref-badge-status" aria-label="Status to count on the badge" hidden></select>
+          </div>
+        </div>
+
+        <div class="pref">
+          <div class="pref-text">
+            <label for="pref-hide-done">Hide the “Done” group</label>
+            <p class="muted">Done-like columns (Done, Shipped, Closed…) are left out of the list. The popup footer can show them again.</p>
+          </div>
+          <input type="checkbox" class="switch" id="pref-hide-done" />
+        </div>
+
+        <div class="pref">
+          <div class="pref-text">
+            <label for="pref-show-closed">Show closed issues and merged PRs</label>
+            <p class="muted">Off: only open issues, open PRs and drafts are listed.</p>
+          </div>
+          <input type="checkbox" class="switch" id="pref-show-closed" />
+        </div>
+
+        <div class="pref">
+          <div class="pref-text">
+            <label for="pref-notify">Notify me about new tasks</label>
+            <p class="muted">A desktop notification when a task is newly assigned to you. Chrome will ask for permission.</p>
+          </div>
+          <input type="checkbox" class="switch" id="pref-notify" />
+        </div>
+      </section>
+
+      <!-- Data -->
+      <section class="card" id="data" aria-labelledby="data-title">
+        <div class="card-head">
+          <h2 id="data-title">Data</h2>
+        </div>
+        <p class="muted" id="cache-info">No cached tasks.</p>
+        <div class="row-actions">
+          <button type="button" class="btn" id="refresh-now">Refresh now</button>
+          <button type="button" class="btn" id="clear-cache">Clear cache</button>
+        </div>
+        <p class="status" id="data-status" role="status" aria-live="polite"></p>
+      </section>
+
+      <footer class="page-footer">
+        <p>
+          Tasklane talks only to <code>api.github.com</code>. No analytics, no servers of our own, no third parties.
+          <a href="PRIVACY.md" target="_blank">Privacy policy</a> · <span id="version"></span>
+        </p>
+      </footer>
+    </main>
+  </body>
+</html>
