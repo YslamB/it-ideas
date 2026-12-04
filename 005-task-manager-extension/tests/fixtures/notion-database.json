@@ -1,0 +1,8 @@
+{
+  "object": "database",
+  "id": "1a2b3c4d-5e6f-4a1b-8c9d-0e1f2a3b4c5d",
+  "title": [{ "type": "text", "plain_text": "Sprint board" }],
+  "url": "https://www.notion.so/acme/1a2b3c4d5e6f4a1b8c9d0e1f2a3b4c5d",
+  "data_sources": [{ "id": "9f8e7d6c-5b4a-4321-8fed-cba987654321", "name": "Tasks" }],
+  "in_trash": false
+}

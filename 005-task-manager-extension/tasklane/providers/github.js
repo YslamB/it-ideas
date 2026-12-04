@@ -1,56 +1,28 @@
-// Tasklane: GitHub GraphQL client.
+// Tasklane: GitHub provider (GraphQL, Projects v2).
 //
 // Every request to GitHub goes through this file. It has no chrome.* calls, so
 // it can be unit-tested in Node and reused later in a side panel or a Firefox
-// build. The service worker is the only caller.
+// build. The service worker is the only caller of the network functions.
+
+import { ErrorKind, TasklaneError, REQUEST_TIMEOUT_MS } from './common.js';
+
+export const id = 'github';
+export const label = 'GitHub';
+export const icon =
+  '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.01 8.01 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>';
 
 export const API_URL = 'https://api.github.com/graphql';
 export const ITEMS_PAGE_SIZE = 100; // GitHub's maximum for a connection page.
 export const FIELDS_PAGE_SIZE = 50;
 export const VIEWS_PAGE_SIZE = 50;
 export const MAX_ITEM_PAGES = 50; // Safety stop: 50 x 100 = 5,000 items per project.
-export const REQUEST_TIMEOUT_MS = 25_000;
 export const RATE_LIMIT_LOW = 300; // Points left (of 5,000 per hour) before we slow down.
+export const CONCURRENCY = 2; // Projects loaded at once during a refresh.
 
 export const TOKEN_URL =
   'https://github.com/settings/tokens/new?scopes=project,repo,read:org&description=Tasklane';
 export const FINE_GRAINED_TOKEN_URL = 'https://github.com/settings/personal-access-tokens/new';
 export const TOKENS_PAGE_URL = 'https://github.com/settings/tokens';
-
-// Error kinds the UI knows how to explain. Every failure becomes
-// { kind, message } with one of these kinds.
-export const ErrorKind = Object.freeze({
-  NETWORK: 'network', // fetch failed or timed out (offline, DNS, proxy)
-  UNAUTHORIZED: 'unauthorized', // 401: token invalid, expired or revoked
-  SCOPES: 'scopes', // token lacks a required scope / permission
-  SSO: 'sso', // org uses SAML SSO and the token is not authorized for it
-  FORBIDDEN: 'forbidden', // other 403: org policy blocks the token, no access
-  NOT_FOUND: 'notFound', // project / owner does not exist or is invisible
-  RATE_LIMITED: 'rateLimited', // primary or secondary rate limit
-  SERVER: 'server', // 5xx from GitHub
-  BAD_INPUT: 'badInput', // we rejected the input before calling GitHub
-  GRAPHQL: 'graphql', // any other GraphQL error
-});
-
-/** The only error type this module throws. */
-export class ApiError extends Error {
-  constructor(kind, message, extra = {}) {
-    super(message);
-    this.name = 'ApiError';
-    this.kind = kind;
-    Object.assign(this, extra);
-  }
-}
-
-/** Turns anything thrown into a plain, serializable { kind, message } object. */
-export function toPlainError(err) {
-  if (err instanceof ApiError) {
-    const plain = { kind: err.kind, message: err.message };
-    if (err.resetAt) plain.resetAt = err.resetAt;
-    return plain;
-  }
-  return { kind: 'internal', message: 'Something went wrong inside Tasklane. Try again.' };
-}
 
 // ---------------------------------------------------------------------------
 // Project URL parsing
@@ -123,14 +95,51 @@ export function parseProjectUrl(input) {
   return { ok: true, value: { ownerType: scope, owner, number: Number(number), view: viewNumber } };
 }
 
-/** Stable local key for a project: "orgs/acme/5". */
+/** True when the input looks like a GitHub link, even an invalid one. */
+export function matchesInput(input) {
+  return /^(https?:\/\/)?(www\.)?github\.com(\/|$)/i.test(String(input ?? '').trim());
+}
+
+/**
+ * Parses a pasted project URL into a source descriptor.
+ * @returns {{ provider: 'github', key: string, ownerType: 'orgs'|'users', owner: string,
+ *   number: number, view: number|null }}
+ * @throws {TasklaneError} BAD_INPUT with a message that says what to paste instead
+ */
+export function parseSourceUrl(input) {
+  const parsed = parseProjectUrl(input);
+  if (!parsed.ok) throw new TasklaneError(ErrorKind.BAD_INPUT, parsed.error);
+  return { provider: id, key: projectKey(parsed.value), ...parsed.value };
+}
+
+/** Stable local key for a project: "github:orgs/acme/5". */
 export function projectKey({ ownerType, owner, number }) {
-  return `${ownerType}/${owner.toLowerCase()}/${number}`;
+  return `${id}:${ownerType}/${owner.toLowerCase()}/${number}`;
 }
 
 /** Canonical project URL (without the view). */
 export function projectUrl({ ownerType, owner, number }) {
   return `https://github.com/${ownerType}/${owner}/projects/${number}`;
+}
+
+/** Link to a saved source, used to open it and to load it again. */
+export function sourceUrl(config) {
+  return projectUrl(config);
+}
+
+/** One line about a saved source for the settings page. */
+export function describeSource(config) {
+  return `${config.ownerType === 'orgs' ? 'Organization' : 'User'} ${config.owner} · #${config.number}`;
+}
+
+/** Host permissions this provider needs. api.github.com is a required host, so none are optional. */
+export function origins() {
+  return [];
+}
+
+/** The saved settings that change what a refresh loads. */
+export function sourceSettings(config) {
+  return { statusFieldId: config.statusFieldId ?? null };
 }
 
 // ---------------------------------------------------------------------------
@@ -348,7 +357,7 @@ export const CLEAR_STATUS_MUTATION = `
  *   partialErrors: object[] }>}
  */
 export async function graphql(token, query, variables = {}, { partialOk } = {}) {
-  if (!token) throw new ApiError(ErrorKind.UNAUTHORIZED, 'Connect your GitHub account first.');
+  if (!token) throw new TasklaneError(ErrorKind.UNAUTHORIZED, 'Connect your GitHub account first.');
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
@@ -367,7 +376,7 @@ export async function graphql(token, query, variables = {}, { partialOk } = {}) 
       credentials: 'omit', // Never send github.com cookies; only the token authenticates.
     });
   } catch (err) {
-    throw new ApiError(
+    throw new TasklaneError(
       ErrorKind.NETWORK,
       err?.name === 'AbortError'
         ? 'GitHub took too long to answer. Try again.'
@@ -385,14 +394,14 @@ export async function graphql(token, query, variables = {}, { partialOk } = {}) 
     // Non-JSON bodies happen on 502/504 from GitHub's edge; handled below.
   }
 
-  if (!response.ok) throw httpError(response.status, headers, body);
+  if (!response.ok) throw classifyError(response, body);
 
   const errors = Array.isArray(body?.errors) ? body.errors : [];
   const data = body?.data ?? null;
   if (errors.length > 0 && !(data && partialOk?.(data))) {
-    throw graphqlError(errors, headers);
+    throw classifyError(response, body);
   }
-  if (!data) throw new ApiError(ErrorKind.GRAPHQL, 'GitHub returned an empty response. Try again.');
+  if (!data) throw new TasklaneError(ErrorKind.GRAPHQL, 'GitHub returned an empty response. Try again.');
 
   return {
     data,
@@ -411,22 +420,31 @@ export function parseScopes(header) {
     .filter(Boolean);
 }
 
+/**
+ * Maps a failed response to a TasklaneError: an HTTP error, or a 200 whose
+ * GraphQL `errors` array is the real answer.
+ */
+export function classifyError(response, body) {
+  if (response.ok) return graphqlError(Array.isArray(body?.errors) ? body.errors : [], response.headers);
+  return httpError(response.status, response.headers, body);
+}
+
 function httpError(status, headers, body) {
   const message = typeof body?.message === 'string' ? body.message : '';
   if (status === 401) {
-    return new ApiError(ErrorKind.UNAUTHORIZED, 'Token is invalid or expired. Create a new one and reconnect.');
+    return new TasklaneError(ErrorKind.UNAUTHORIZED, 'Token is invalid or expired. Create a new one and reconnect.');
   }
   if (status === 403 || status === 429) {
     if (headers.get('x-ratelimit-remaining') === '0' || /rate limit/i.test(message)) {
       return rateLimitError(headers);
     }
     if (isSsoError(message, headers)) return ssoError();
-    return new ApiError(ErrorKind.FORBIDDEN, 'GitHub refused the request (403). Check the token permissions.');
+    return new TasklaneError(ErrorKind.FORBIDDEN, 'GitHub refused the request (403). Check the token permissions.');
   }
   if (status >= 500) {
-    return new ApiError(ErrorKind.SERVER, `GitHub had a problem (${status}). Try again in a minute.`);
+    return new TasklaneError(ErrorKind.SERVER, `GitHub had a problem (${status}). Try again in a minute.`);
   }
-  return new ApiError(ErrorKind.GRAPHQL, `GitHub answered with an unexpected status (${status}).`);
+  return new TasklaneError(ErrorKind.GRAPHQL, `GitHub answered with an unexpected status (${status}).`);
 }
 
 /**
@@ -448,7 +466,7 @@ export function graphqlError(errors, headers = new Headers()) {
   if (types.includes('INSUFFICIENT_SCOPES')) {
     const needed = messages.join(' ').match(/requires one of the following scopes: \[([^\]]+)\]/i);
     const which = needed ? needed[1].replace(/'/g, '').split(',')[0].trim() : 'project';
-    return new ApiError(
+    return new TasklaneError(
       ErrorKind.SCOPES,
       `Token is missing the \`${which === 'read:project' ? 'project' : which}\` scope. ` +
         'Create a token with the project, repo and read:org scopes.',
@@ -458,17 +476,17 @@ export function graphqlError(errors, headers = new Headers()) {
   if (types.includes('NOT_FOUND')) {
     const msg = messages.find((m) => /could not resolve/i.test(m)) ?? '';
     if (/organization/i.test(msg)) {
-      return new ApiError(ErrorKind.NOT_FOUND, 'Organization not found. Check the link.');
+      return new TasklaneError(ErrorKind.NOT_FOUND, 'Organization not found. Check the link.');
     }
-    if (/user/i.test(msg)) return new ApiError(ErrorKind.NOT_FOUND, 'User not found. Check the link.');
-    return new ApiError(
+    if (/user/i.test(msg)) return new TasklaneError(ErrorKind.NOT_FOUND, 'User not found. Check the link.');
+    return new TasklaneError(
       ErrorKind.NOT_FOUND,
       'Project not found, or this token cannot see it. For private org projects the token needs ' +
         'the `read:org` scope and access to that organization.',
     );
   }
   if (messages.some((m) => /(not|n't) have permission|must have (write|admin) access/i.test(m))) {
-    return new ApiError(ErrorKind.FORBIDDEN, "You don't have write access to this project.");
+    return new TasklaneError(ErrorKind.FORBIDDEN, "You don't have write access to this project.");
   }
   if (types.includes('FORBIDDEN')) {
     const fineGrainedBlocked = messages.some((m) => /fine-grained personal access token/i.test(m));
@@ -479,11 +497,11 @@ export function graphqlError(errors, headers = new Headers()) {
     } else if (oauthRestricted) {
       text = 'This organization restricts third-party access. Ask an org owner to allow it, or use a classic token.';
     }
-    return new ApiError(ErrorKind.FORBIDDEN, text);
+    return new TasklaneError(ErrorKind.FORBIDDEN, text);
   }
   // Fallback: show GitHub's own message, trimmed. It never contains the token.
   const first = messages.find(Boolean) ?? 'Unknown error';
-  return new ApiError(ErrorKind.GRAPHQL, `GitHub error: ${first.slice(0, 200)}`);
+  return new TasklaneError(ErrorKind.GRAPHQL, `GitHub error: ${first.slice(0, 200)}`);
 }
 
 function isSsoError(message, headers) {
@@ -491,7 +509,7 @@ function isSsoError(message, headers) {
 }
 
 function ssoError() {
-  return new ApiError(
+  return new TasklaneError(
     ErrorKind.SSO,
     'This organization uses SAML single sign-on. On your GitHub tokens page, click ' +
       '"Configure SSO" next to the token, then "Authorize" for the organization.',
@@ -502,7 +520,7 @@ function rateLimitError(headers) {
   const reset = Number(headers?.get?.('x-ratelimit-reset'));
   const resetAt = Number.isFinite(reset) && reset > 0 ? new Date(reset * 1000).toISOString() : null;
   const when = resetAt ? ` It resets at ${new Date(resetAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.` : '';
-  return new ApiError(ErrorKind.RATE_LIMITED, `GitHub API rate limit reached.${when}`, { resetAt });
+  return new TasklaneError(ErrorKind.RATE_LIMITED, `GitHub API rate limit reached.${when}`, { resetAt });
 }
 
 // ---------------------------------------------------------------------------
@@ -515,7 +533,7 @@ function rateLimitError(headers) {
  */
 export async function fetchViewer(token) {
   const { data, scopes, rateLimit } = await graphql(token, VIEWER_QUERY);
-  if (!data.viewer?.login) throw new ApiError(ErrorKind.UNAUTHORIZED, 'Token is invalid or expired.');
+  if (!data.viewer?.login) throw new TasklaneError(ErrorKind.UNAUTHORIZED, 'Token is invalid or expired.');
   return { viewer: data.viewer, scopes, rateLimit };
 }
 
@@ -542,7 +560,7 @@ export async function fetchProject(token, { ownerType, owner, number }) {
   const query = ownerType === 'orgs' ? ORG_PROJECT_QUERY : USER_PROJECT_QUERY;
   const { data, rateLimit } = await graphql(token, query, { login: owner, number });
   const node = data.owner?.projectV2;
-  if (!node) throw new ApiError(ErrorKind.NOT_FOUND, 'Project not found, or this token cannot see it.');
+  if (!node) throw new TasklaneError(ErrorKind.NOT_FOUND, 'Project not found, or this token cannot see it.');
   return { project: normalizeProject(node), rateLimit };
 }
 
@@ -550,7 +568,7 @@ export async function fetchProject(token, { ownerType, owner, number }) {
 export async function fetchProjectById(token, projectId) {
   const { data, rateLimit } = await graphql(token, PROJECT_BY_ID_QUERY, { id: projectId });
   if (!data.node?.id) {
-    throw new ApiError(ErrorKind.NOT_FOUND, 'Project not found. It may have been deleted, or the token lost access.');
+    throw new TasklaneError(ErrorKind.NOT_FOUND, 'Project not found. It may have been deleted, or the token lost access.');
   }
   return { project: normalizeProject(data.node), rateLimit };
 }
@@ -580,7 +598,7 @@ export async function fetchAllItems(token, projectId, statusFieldName) {
     } catch (err) {
       // Big pages with many nested connections sometimes time out on GitHub's
       // side (502). Retry the same page once with a smaller size.
-      if (err instanceof ApiError && err.kind === ErrorKind.SERVER && pageSize > 25) {
+      if (err instanceof TasklaneError && err.kind === ErrorKind.SERVER && pageSize > 25) {
         pageSize = Math.floor(pageSize / 2);
         page--;
         continue;
@@ -588,7 +606,7 @@ export async function fetchAllItems(token, projectId, statusFieldName) {
       throw err;
     }
     const conn = result.data.node?.items;
-    if (!conn) throw new ApiError(ErrorKind.NOT_FOUND, 'Project not found, or this token cannot see it.');
+    if (!conn) throw new TasklaneError(ErrorKind.NOT_FOUND, 'Project not found, or this token cannot see it.');
     rateLimit = result.rateLimit ?? rateLimit;
     hiddenCount += result.partialErrors.length;
     nodes.push(...(conn.nodes ?? []).filter(Boolean));
@@ -608,6 +626,158 @@ export async function setItemStatus(token, { projectId, itemId, fieldId, optionI
   );
   const payload = isClear ? data.clearProjectV2ItemFieldValue : data.updateProjectV2ItemFieldValue;
   return { updatedAt: payload?.projectV2Item?.updatedAt ?? new Date().toISOString() };
+}
+
+// ---------------------------------------------------------------------------
+// Provider interface (see providers/index.js)
+// ---------------------------------------------------------------------------
+
+/**
+ * Checks the shape of a pasted token before any request.
+ * @returns {{ token: string }}
+ */
+export function normalizeCredentials(input) {
+  const token = String(input?.token ?? '').trim();
+  if (!token) throw new TasklaneError(ErrorKind.BAD_INPUT, 'Paste a token first.');
+  if (/\s/.test(token) || token.length < 20 || token.length > 255) {
+    throw new TasklaneError(ErrorKind.BAD_INPUT, "That doesn't look like a GitHub token. Copy it again from GitHub.");
+  }
+  return { token };
+}
+
+/**
+ * Validates the token and returns the account. A token without the
+ * `project` scope is rejected; a read-only one is accepted with a warning.
+ * @returns {Promise<{ id: string, login: string, name: string, avatarUrl: string,
+ *   tokenType: string, scopes: string[]|null, warning: string|null }>}
+ */
+export async function fetchAccount(creds) {
+  const { viewer, scopes } = await fetchViewer(creds.token);
+  const problem = checkScopes(scopes);
+  if (problem?.fatal) throw new TasklaneError(problem.kind, problem.message);
+  return {
+    id: viewer.login,
+    login: viewer.login,
+    name: viewer.name ?? '',
+    avatarUrl: viewer.avatarUrl ?? '',
+    tokenType: scopes === null ? 'fine-grained' : 'classic',
+    scopes,
+    warning: problem?.message ?? null,
+  };
+}
+
+/**
+ * Loads a project's metadata: title, status options in column order and the
+ * single-select fields the user can pick as "status". By id first, so a
+ * renamed owner or project still resolves; by URL parts if the id is gone.
+ *
+ * @returns {Promise<{ meta: object, settings: object, rateLimit: object|null }>}
+ *   meta goes into the cache; settings are the resolved values to keep in
+ *   the saved source (renames, the status field picked by default).
+ */
+export async function fetchSource(creds, config) {
+  const rateLimits = [];
+  let project = null;
+  if (config.id) {
+    try {
+      const result = await fetchProjectById(creds.token, config.id);
+      rateLimits.push(result.rateLimit);
+      project = result.project;
+    } catch (err) {
+      if (err?.kind !== ErrorKind.NOT_FOUND) throw err;
+    }
+  }
+  if (!project) {
+    const result = await fetchProject(creds.token, config);
+    rateLimits.push(result.rateLimit);
+    project = result.project;
+  }
+
+  const statusField = resolveStatusField(project, config);
+  const viewName = config.view ? project.views.find((v) => v.number === config.view)?.name ?? null : null;
+  return {
+    meta: {
+      id: project.id,
+      title: project.title,
+      url: project.url,
+      closed: project.closed,
+      itemCount: project.itemCount,
+      viewName,
+      singleSelectFields: project.singleSelectFields,
+      extraFields: project.extraFields,
+      statusField: statusField
+        ? { id: statusField.id, name: statusField.name, options: statusField.options, clearable: true }
+        : null,
+      choices: [
+        {
+          setting: 'statusFieldId',
+          label: 'Status field',
+          empty: 'No single-select fields',
+          value: statusField?.id ?? null,
+          options: project.singleSelectFields.map((f) => ({
+            value: f.id,
+            label: f.name,
+            hint: f.options.map((o) => o.name).join(' → ') || 'This field has no options.',
+          })),
+        },
+      ],
+    },
+    settings: {
+      id: project.id,
+      title: project.title,
+      url: project.url,
+      viewName,
+      statusFieldId: statusField?.id ?? null,
+      statusFieldName: statusField?.name ?? null,
+    },
+    rateLimit: lowestRateLimit(rateLimits),
+  };
+}
+
+/**
+ * Loads every item and keeps the ones assigned to the account.
+ * @param {{ token: string }} creds
+ * @param {{ config: object, meta: object }} source  meta from fetchSource
+ * @param {{ login: string }} account
+ * @returns {Promise<{ tasks: object[], hiddenCount: number, truncated: boolean, rateLimit: object|null }>}
+ */
+export async function fetchMyTasks(creds, { meta }, account) {
+  const items = await fetchAllItems(creds.token, meta.id, meta.statusField?.name);
+  const tasks = items.nodes
+    .map((node) => normalizeItem(node, meta, meta.statusField))
+    .filter((task) => task && isAssignedTo(task, account));
+  return { tasks, hiddenCount: items.hiddenCount, truncated: items.truncated, rateLimit: items.rateLimit };
+}
+
+/** Any option of the status field can be set directly, and the status can be cleared. */
+export async function getMoveTargets(creds, task, { meta }) {
+  const options = meta.statusField?.options ?? [];
+  return [...options.map((o) => ({ optionId: o.id, name: o.name, reachable: true })), { optionId: null, name: 'No status', reachable: true }];
+}
+
+/**
+ * Sets the item's status. target.optionId === null clears it.
+ * @returns {Promise<{ status: { optionId, name }|null, updatedAt: string }>}
+ */
+export async function moveTask(creds, task, target, { meta }) {
+  const field = meta.statusField;
+  const option = target.optionId == null ? null : field?.options.find((o) => o.id === target.optionId);
+  if (!field || (target.optionId != null && !option)) {
+    throw new TasklaneError(ErrorKind.BAD_INPUT, 'That status no longer exists. Refresh and try again.');
+  }
+  const { updatedAt } = await setItemStatus(creds.token, {
+    projectId: meta.id,
+    itemId: task.itemId,
+    fieldId: field.id,
+    optionId: option?.id ?? null,
+  });
+  return { status: option ? { optionId: option.id, name: option.name } : null, updatedAt };
+}
+
+function lowestRateLimit(list) {
+  const known = list.filter(Boolean);
+  if (known.length === 0) return null;
+  return known.reduce((low, r) => (r.remaining < low.remaining ? r : low));
 }
 
 // ---------------------------------------------------------------------------
@@ -694,12 +864,15 @@ export function normalizeItem(node, project, statusField) {
   const priorityField = project.singleSelectFields.find((f) => f.id === project.extraFields.priority);
 
   return {
-    key: `${project.id}:${node.id}`,
+    key: `${id}:${project.id}:${node.id}`,
+    provider: id,
+    sourceId: project.id,
     itemId: node.id,
     databaseId: node.databaseId ?? null,
     projectId: project.id,
     type,
     title: c.title,
+    displayId: c.number != null ? `#${c.number}` : null,
     number: c.number ?? null,
     url: c.url ?? (node.databaseId ? `${project.url}?pane=issue&itemId=${node.databaseId}` : project.url),
     state: type === 'DRAFT_ISSUE' ? 'OPEN' : c.state ?? 'OPEN',
@@ -757,7 +930,7 @@ function estimateValue(value) {
  * server-side assignee filter on `items` and does not apply view filters, so
  * we page through all items and keep the viewer's.
  */
-export function isAssignedTo(task, login) {
-  const me = login.toLowerCase();
+export function isAssignedTo(task, account) {
+  const me = String(account?.login ?? '').toLowerCase();
   return task.assignees.some((a) => a.toLowerCase() === me);
 }

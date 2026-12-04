@@ -1,0 +1,33 @@
+{
+  "object": "data_source",
+  "id": "9f8e7d6c-5b4a-4321-8fed-cba987654321",
+  "title": [{ "type": "text", "plain_text": "Tasks" }],
+  "properties": {
+    "Name": { "id": "title", "name": "Name", "type": "title", "title": {} },
+    "Status": {
+      "id": "s%3Ast", "name": "Status", "type": "status",
+      "status": {
+        "options": [
+          { "id": "opt-todo", "name": "Not started", "color": "default" },
+          { "id": "opt-doing", "name": "In progress", "color": "blue" },
+          { "id": "opt-review", "name": "Review", "color": "purple" },
+          { "id": "opt-done", "name": "Shipped", "color": "green" }
+        ],
+        "groups": [
+          { "id": "g1", "name": "To-do", "color": "gray", "option_ids": ["opt-todo"] },
+          { "id": "g2", "name": "In progress", "color": "blue", "option_ids": ["opt-doing", "opt-review"] },
+          { "id": "g3", "name": "Complete", "color": "green", "option_ids": ["opt-done"] }
+        ]
+      }
+    },
+    "Reviewer": { "id": "rv%3D", "name": "Reviewer", "type": "people", "people": {} },
+    "Owner": { "id": "ow%5E", "name": "Owner", "type": "people", "people": {} },
+    "Due": { "id": "du%40", "name": "Due", "type": "date", "date": {} },
+    "Start": { "id": "st%40", "name": "Start", "type": "date", "date": {} },
+    "Priority": {
+      "id": "pr%21", "name": "Priority", "type": "select",
+      "select": { "options": [ { "id": "p-high", "name": "High", "color": "red" }, { "id": "p-low", "name": "Low", "color": "gray" } ] }
+    },
+    "Task ID": { "id": "id%23", "name": "Task ID", "type": "unique_id", "unique_id": { "prefix": "TASK" } }
+  }
+}

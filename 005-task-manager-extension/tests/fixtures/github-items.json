@@ -1,0 +1,38 @@
+{
+  "data": {
+    "node": {
+      "items": {
+        "pageInfo": { "hasNextPage": false, "endCursor": "Y3Vyc29y" },
+        "nodes": [
+          {
+            "id": "PVTI_1", "databaseId": 111, "isArchived": false, "type": "ISSUE", "updatedAt": "2026-12-01T09:30:00Z",
+            "status": { "__typename": "ProjectV2ItemFieldSingleSelectValue", "optionId": "47fc9ee4", "name": "In Progress" },
+            "fieldValues": { "nodes": [
+              { "__typename": "ProjectV2ItemFieldSingleSelectValue", "name": "P1", "optionId": "p1", "field": { "id": "PVTSSF_prio" } },
+              { "__typename": "ProjectV2ItemFieldDateValue", "date": "2026-12-05", "field": { "id": "PVTF_due" } }
+            ] },
+            "content": {
+              "__typename": "Issue", "title": "Fix login redirect", "number": 123,
+              "url": "https://github.com/acme/web/issues/123", "state": "OPEN", "stateReason": null,
+              "updatedAt": "2026-12-01T09:30:00Z",
+              "repository": { "nameWithOwner": "acme/web" },
+              "assignees": { "nodes": [{ "login": "Octocat" }] },
+              "labels": { "nodes": [{ "name": "bug", "color": "d73a4a" }] }
+            }
+          },
+          {
+            "id": "PVTI_2", "databaseId": 112, "isArchived": false, "type": "DRAFT_ISSUE", "updatedAt": "2026-11-30T09:30:00Z",
+            "status": null, "fieldValues": { "nodes": [] },
+            "content": { "__typename": "DraftIssue", "title": "Someone else's draft", "updatedAt": "2026-11-30T09:30:00Z", "assignees": { "nodes": [{ "login": "hubot" }] } }
+          },
+          {
+            "id": "PVTI_3", "databaseId": 113, "isArchived": true, "type": "ISSUE", "updatedAt": "2026-11-30T09:30:00Z",
+            "status": null, "fieldValues": { "nodes": [] },
+            "content": { "__typename": "Issue", "title": "Archived", "number": 9, "url": "https://github.com/acme/web/issues/9", "state": "OPEN", "repository": { "nameWithOwner": "acme/web" }, "assignees": { "nodes": [{ "login": "octocat" }] }, "labels": { "nodes": [] } }
+          }
+        ]
+      }
+    },
+    "rateLimit": { "cost": 1, "remaining": 4980, "resetAt": "2026-12-04T12:00:00Z" }
+  }
+}

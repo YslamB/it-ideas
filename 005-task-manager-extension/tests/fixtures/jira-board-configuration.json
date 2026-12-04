@@ -1,0 +1,16 @@
+{
+  "id": 12,
+  "name": "WEB board",
+  "type": "kanban",
+  "filter": { "id": "10040", "self": "https://acme.atlassian.net/rest/api/2/filter/10040" },
+  "location": { "type": "project", "key": "WEB", "id": "10001" },
+  "columnConfig": {
+    "columns": [
+      { "name": "Backlog", "statuses": [] },
+      { "name": "To Do", "statuses": [{ "id": "10000", "self": "…" }] },
+      { "name": "Doing", "statuses": [{ "id": "10001", "self": "…" }, { "id": "10002", "self": "…" }] },
+      { "name": "Done", "statuses": [{ "id": "10003", "self": "…" }, { "id": "10004", "self": "…" }] }
+    ],
+    "constraintType": "issueCount"
+  }
+}

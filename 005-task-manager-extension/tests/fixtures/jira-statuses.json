@@ -1,0 +1,7 @@
+[
+  { "id": "10000", "name": "To Do", "statusCategory": { "id": 2, "key": "new", "colorName": "blue-gray", "name": "To Do" } },
+  { "id": "10001", "name": "In Progress", "statusCategory": { "id": 4, "key": "indeterminate", "colorName": "yellow", "name": "In Progress" } },
+  { "id": "10002", "name": "In Review", "statusCategory": { "id": 4, "key": "indeterminate", "colorName": "yellow", "name": "In Progress" } },
+  { "id": "10003", "name": "Done", "statusCategory": { "id": 3, "key": "done", "colorName": "green", "name": "Done" } },
+  { "id": "10004", "name": "Won't Do", "statusCategory": { "id": 3, "key": "done", "colorName": "green", "name": "Done" } }
+]

@@ -1,0 +1,6 @@
+{
+  "transitions": [
+    { "id": "21", "name": "Start", "to": { "id": "10001", "name": "In Progress" }, "hasScreen": false, "isAvailable": true },
+    { "id": "31", "name": "Close", "to": { "id": "10003", "name": "Done" }, "hasScreen": true, "isAvailable": true }
+  ]
+}

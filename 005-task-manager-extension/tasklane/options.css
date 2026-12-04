@@ -281,6 +281,8 @@ p {
 
 input[type="text"],
 input[type="password"],
+input[type="email"],
+input[type="search"],
 select {
   height: 34px;
   padding: 0 10px;
@@ -292,6 +294,8 @@ select {
 
 input[type="text"]:focus,
 input[type="password"]:focus,
+input[type="email"]:focus,
+input[type="search"]:focus,
 select:focus {
   outline: none;
   border-color: var(--accent);
@@ -359,7 +363,109 @@ input[aria-invalid="true"] {
   background: var(--danger-subtle);
 }
 
-/* ---------- Account ---------- */
+/* ---------- Accounts: one card per provider ---------- */
+
+.provider-card {
+  border: 1px solid var(--border-muted);
+  border-radius: 10px;
+  padding: 14px 16px;
+  margin-top: 14px;
+  scroll-margin-top: 16px;
+}
+
+.provider-card:target {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-subtle);
+}
+
+.provider-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.provider-head h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.provider-logo {
+  display: inline-flex;
+  color: var(--fg-muted);
+}
+
+.provider-icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.project-head .provider-icon {
+  align-self: center;
+  color: var(--fg-muted);
+}
+
+/* Jira and Notion avatars come from many CDNs; initials are drawn locally. */
+.connected-initials {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  color: var(--fg-muted);
+  font-weight: 600;
+}
+
+.connected-initials[hidden] {
+  display: none;
+}
+
+.field-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.field-grid input {
+  width: 100%;
+}
+
+.me-picker {
+  padding: 12px;
+  margin-bottom: 12px;
+  border-radius: var(--radius);
+  background: var(--bg-muted);
+}
+
+.me-picker input,
+.me-picker select {
+  display: block;
+  width: 100%;
+  margin-bottom: 8px;
+}
+
+.me-picker select[size] {
+  height: auto;
+  padding: 4px;
+}
+
+.examples {
+  margin: -4px 0 12px;
+  padding-left: 20px;
+  font-size: 13px;
+  color: var(--fg-muted);
+}
+
+.examples li {
+  margin-bottom: 2px;
+  overflow-wrap: anywhere;
+}
+
+.howto h4 {
+  margin: 10px 0 0;
+  font-size: 13px;
+}
 
 .connected {
   display: flex;
@@ -662,7 +768,8 @@ input[aria-invalid="true"] {
   .page-nav {
     display: none;
   }
-  .project-fields {
+  .project-fields,
+  .field-grid {
     grid-template-columns: 1fr;
   }
   .connected {

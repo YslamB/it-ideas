@@ -3,16 +3,23 @@
 
 // chrome.storage.local (this device only)
 export const LOCAL = Object.freeze({
-  TOKEN: 'token', // GitHub token. Only background.js reads it (see getToken()).
-  ACCOUNT: 'account', // { login, name, avatarUrl, scopes, warning }
-  CACHE: 'cache', // { fetchedAt, login, projects: { [key]: entry }, rateLimit, authError, offline }
+  // { github: { token }, jira: { site, email, apiToken }, notion: { token } }.
+  // Only background.js reads it (see getCredentials()).
+  CREDENTIALS: 'credentials',
+  ACCOUNT: 'account', // { [provider]: { id, login, name, avatarUrl, … } }
+  // { fetchedAt, projects: { [sourceKey]: entry },
+  //   providers: { [provider]: { fetchedAt, login, rateLimit, authError, permissionError, offline, lastError, backoffUntil } } }
+  CACHE: 'cache',
   UI: 'ui', // popup state: { tab, collapsed: { [group]: true } }
 });
 
 // chrome.storage.sync (no secrets, follows the user's Chrome profile)
 export const SYNC = Object.freeze({
   PREFS: 'prefs',
-  PROJECTS: 'projects', // [{ key, ownerType, owner, number, view, viewName, id, title, url, nickname, statusFieldId, statusFieldName }]
+  // Sources of every provider, in the user's order:
+  // [{ key, provider, title, url, nickname, …provider settings }]. The key
+  // starts with the provider: "github:orgs/acme/5", "jira:acme.atlassian.net/board/12", "notion:<id>".
+  PROJECTS: 'projects',
 });
 
 // chrome.storage.session (memory only, survives worker restarts, cleared on browser restart)
@@ -82,9 +89,9 @@ export async function sendMessage(message) {
   }
 }
 
-/** Opens a GitHub link in a new tab. Works without the "tabs" permission. */
-export async function openGitHubUrl(url, { background = false } = {}) {
-  if (!isGitHubUrl(url)) return;
+/** Opens a task or source link in a new tab. Works without the "tabs" permission. */
+export async function openTaskUrl(url, { background = false } = {}) {
+  if (!isTaskUrl(url)) return;
   try {
     await chrome.tabs.create({ url, active: !background });
   } catch {
@@ -96,10 +103,17 @@ export async function openGitHubUrl(url, { background = false } = {}) {
 // Pure helpers
 // ---------------------------------------------------------------------------
 
-export function isGitHubUrl(url) {
+/**
+ * True for https links on the sites tasks come from: github.com, a Jira Cloud
+ * site, or Notion. Anything else is never opened.
+ */
+export function isTaskUrl(url) {
   try {
     const u = new URL(url);
-    return u.protocol === 'https:' && u.hostname === 'github.com';
+    return (
+      u.protocol === 'https:' &&
+      (u.hostname === 'github.com' || /^(www\.|app\.)?notion\.(so|com)$/.test(u.hostname) || /^[a-z0-9-]+\.(atlassian\.net|notion\.site)$/.test(u.hostname))
+    );
   } catch {
     return false;
   }
@@ -108,6 +122,14 @@ export function isGitHubUrl(url) {
 /** "Done", "✅ Done", "Shipped", "Closed"… are treated as the done column. */
 export function isDoneStatus(name) {
   return /\b(done|closed|complete|completed|shipped|released|finished|resolved|deployed)\b/i.test(name ?? '');
+}
+
+/**
+ * Whether a task sits in a done column. Jira (status category) and Notion
+ * (status group) say so explicitly; otherwise the column name decides.
+ */
+export function isTaskDone(task) {
+  return task.status?.done ?? isDoneStatus(task.status?.name);
 }
 
 /** Closed issues and closed or merged PRs. */
@@ -127,12 +149,13 @@ export function slugify(text) {
 }
 
 /**
- * Branch name like "123-fix-login-redirect", at most 50 characters, cut on a
- * word boundary when possible. Titles with no Latin letters fall back to
- * "123-task".
+ * Branch name like "123-fix-login-redirect" or "PROJ-123-fix-login-redirect",
+ * at most 50 characters, cut on a word boundary when possible. Titles with no
+ * Latin letters fall back to "123-task".
  */
 export function branchName(task, maxLength = BRANCH_MAX_LENGTH) {
-  const prefix = task.number != null ? `${task.number}-` : 'draft-';
+  const id = String(task.displayId ?? '').replace(/^#/, '').replace(/[^A-Za-z0-9_-]+/g, '-');
+  const prefix = id ? `${id}-` : task.type === 'DRAFT_ISSUE' ? 'draft-' : 'task-';
   const slug = slugify(task.title) || 'task';
   let name = `${prefix}${slug}`;
   if (name.length <= maxLength) return name;
@@ -163,16 +186,17 @@ export function todayIso(now = new Date()) {
 }
 
 export function isOverdue(task, today = todayIso()) {
-  return Boolean(task.dueDate) && task.dueDate < today && !isClosedTask(task) && !isDoneStatus(task.status?.name);
+  return Boolean(task.dueDate) && task.dueDate < today && !isClosedTask(task) && !isTaskDone(task);
 }
 
-/** Splits the query into words; every word must match title, repo, #number or a label. */
+/** Splits the query into words; every word must match title, repo, ID (#123, PROJ-123) or a label. */
 export function matchesQuery(task, query) {
   const words = String(query ?? '').toLowerCase().split(/\s+/).filter(Boolean);
   if (words.length === 0) return true;
   const haystack = [
     task.title,
     task.repo ?? '',
+    task.displayId ?? '',
     task.number != null ? `#${task.number} ${task.number}` : '',
     task.repo && task.number != null ? `${task.repo}#${task.number}` : '',
     ...task.labels.map((l) => l.name),
@@ -205,7 +229,8 @@ export function sortTasks(tasks, sortBy) {
  * For a single project the groups are that project's options in order. For
  * "All projects", projects can name their columns differently, so groups are
  * merged by name (case-insensitive) in the order they first appear while
- * walking the projects in the user's order. "No status" always comes first.
+ * walking the projects in the user's order, across providers. "No status"
+ * always comes first.
  *
  * @param tasks       tasks to group (already filtered)
  * @param statusLists array of option lists, one per project, in project order
@@ -218,7 +243,7 @@ export function groupTasks(tasks, statusLists, sortBy) {
     for (const option of options) {
       const id = option.name.toLowerCase();
       if (!groups.has(id)) {
-        groups.set(id, { id, name: option.name, color: option.color, done: isDoneStatus(option.name), tasks: [] });
+        groups.set(id, { id, name: option.name, color: option.color, done: option.done ?? isDoneStatus(option.name), tasks: [] });
       }
     }
   }
@@ -241,7 +266,7 @@ export function badgeText(tasks, prefs) {
       (t) => (t.status?.name ?? '').toLowerCase() === wanted && (prefs.showClosed || !isClosedTask(t)),
     ).length;
   } else {
-    count = tasks.filter((t) => !isClosedTask(t) && !isDoneStatus(t.status?.name)).length;
+    count = tasks.filter((t) => !isClosedTask(t) && !isTaskDone(t)).length;
   }
   if (count === 0) return '';
   return count > 99 ? '99+' : String(count);
@@ -257,7 +282,40 @@ export function flattenTasks(cache, projects) {
   return out;
 }
 
-/** Display name for a project: nickname, else title, else "owner #n". */
+/** Display name for a source: nickname, else title, else something from its link. */
 export function projectLabel(p) {
-  return p.nickname?.trim() || p.title || `${p.owner} #${p.number}`;
+  if (p.nickname?.trim()) return p.nickname.trim();
+  if (p.title) return p.title;
+  if (p.owner) return `${p.owner} #${p.number}`;
+  return p.projectKey ?? 'Untitled source';
+}
+
+/** "Ada Lovelace" → "AL", "octocat" → "O". Used instead of remote avatars. */
+export function initials(name) {
+  const words = String(name ?? '').replace(/[@._-]+/g, ' ').trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return '?';
+  const first = [...words[0]][0] ?? '';
+  const last = words.length > 1 ? [...words[words.length - 1]][0] ?? '' : '';
+  return (first + last).toUpperCase();
+}
+
+/**
+ * The column a ← / → press moves to: the nearest one in that direction that
+ * the task can reach. `targets` (from the provider) lists what is reachable;
+ * without it every column is. From "No status", → goes to the first
+ * reachable column and ← does nothing.
+ *
+ * @param options   status options in board order
+ * @param currentId the task's current option id, or null
+ * @param direction -1 or +1
+ * @param targets   [{ optionId, reachable }] or null
+ */
+export function pickStepTarget(options, currentId, direction, targets = null) {
+  const index = currentId == null ? -1 : options.findIndex((o) => o.id === currentId);
+  if (index === -1 && direction < 0) return null;
+  const reachable = (option) => !targets || targets.some((t) => t.optionId === option.id && t.reachable && !t.current);
+  for (let i = index + direction; i >= 0 && i < options.length; i += direction) {
+    if (reachable(options[i])) return options[i];
+  }
+  return null;
 }

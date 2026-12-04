@@ -1,0 +1,32 @@
+{
+  "object": "list",
+  "results": [
+    {
+      "object": "page", "id": "aaaa1111-0000-4000-8000-000000000001",
+      "url": "https://www.notion.so/Write-release-notes-aaaa1111000040008000000000000001",
+      "last_edited_time": "2026-12-02T10:00:00.000Z",
+      "in_trash": false,
+      "properties": {
+        "Name": { "id": "title", "type": "title", "title": [{ "plain_text": "Write release " }, { "plain_text": "notes" }] },
+        "Status": { "id": "s%3Ast", "type": "status", "status": { "id": "opt-doing", "name": "In progress", "color": "blue" } },
+        "Owner": { "id": "ow%5E", "type": "people", "people": [{ "object": "user", "id": "user-ada" }] },
+        "Due": { "id": "du%40", "type": "date", "date": { "start": "2026-12-04T09:00:00.000+00:00", "end": null } },
+        "Priority": { "id": "pr%21", "type": "select", "select": { "id": "p-high", "name": "High", "color": "red" } },
+        "Task ID": { "id": "id%23", "type": "unique_id", "unique_id": { "prefix": "TASK", "number": 42 } }
+      }
+    },
+    {
+      "object": "page", "id": "aaaa1111-0000-4000-8000-000000000009",
+      "url": "https://www.notion.so/Old-aaaa1111000040008000000000000009",
+      "last_edited_time": "2026-10-01T10:00:00.000Z",
+      "in_trash": true,
+      "properties": {
+        "Name": { "id": "title", "type": "title", "title": [{ "plain_text": "Trashed task" }] },
+        "Owner": { "id": "ow%5E", "type": "people", "people": [{ "object": "user", "id": "user-ada" }] }
+      }
+    }
+  ],
+  "next_cursor": "cursor-2",
+  "has_more": true,
+  "request_status": { "type": "complete" }
+}

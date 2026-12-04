@@ -138,6 +138,45 @@ button {
   background: var(--bg-muted);
 }
 
+/* Jira and Notion avatars come from many CDNs; initials are drawn locally. */
+.avatar--initials {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  color: var(--fg-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.avatar--initials[hidden] {
+  display: none;
+}
+
+/* ---------- Provider icons ---------- */
+
+.provider-icon-wrap {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+
+.provider-icon {
+  width: 12px;
+  height: 12px;
+}
+
+.tab .provider-icon-wrap {
+  margin-right: 4px;
+  vertical-align: -1px;
+}
+
+.row-provider {
+  color: var(--fg-subtle);
+}
+
 .topbar-text {
   flex: 1;
   min-width: 0;
@@ -786,6 +825,24 @@ kbd {
   margin: 0;
   color: var(--fg-muted);
   max-width: 290px;
+}
+
+.empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.empty-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-icon {
+  width: 14px;
+  height: 14px;
 }
 
 .btn {

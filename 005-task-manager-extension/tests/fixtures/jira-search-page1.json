@@ -1,0 +1,21 @@
+{
+  "issues": [
+    {
+      "id": "20001", "key": "WEB-123",
+      "fields": {
+        "summary": "Fix login redirect",
+        "status": { "id": "10001", "name": "In Progress" },
+        "priority": { "id": "2", "name": "High" },
+        "duedate": "2026-12-05",
+        "labels": ["auth", "frontend"],
+        "assignee": { "accountId": "5b10ac8d82e05b22cc7d4ef5", "displayName": "Ada Lovelace" },
+        "updated": "2026-12-01T09:30:00.000+0000",
+        "issuetype": { "name": "Bug" },
+        "customfield_10016": 3,
+        "customfield_10020": [{ "id": 7, "name": "Sprint 11", "state": "closed" }, { "id": 8, "name": "Sprint 12", "state": "active" }]
+      }
+    }
+  ],
+  "nextPageToken": "CAEaAggD",
+  "isLast": false
+}

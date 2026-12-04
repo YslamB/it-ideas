@@ -4,6 +4,9 @@
 // the service worker), then asks the worker to refresh. When the worker writes
 // a new cache, chrome.storage.onChanged fires and the list re-renders in
 // place, keeping scroll position and focus.
+//
+// Tasks from GitHub, Jira and Notion share one shape, so the popup only asks
+// the provider registry for labels and icons, never for behavior.
 
 import {
   LOCAL,
@@ -12,18 +15,21 @@ import {
   DEFAULT_PREFS,
   NO_STATUS,
   sendMessage,
-  openGitHubUrl,
+  openTaskUrl,
   flattenTasks,
   groupTasks,
   matchesQuery,
   isClosedTask,
-  isDoneStatus,
+  isTaskDone,
   isOverdue,
   timeAgo,
   todayIso,
   branchName,
   projectLabel,
+  initials,
+  pickStepTarget,
 } from './shared.js';
+import { PROVIDER_IDS, getProvider } from './providers/index.js';
 
 const STALE_AFTER_MS = 60_000; // refresh on open if the cache is older than this
 const REFRESH_STUCK_MS = 2 * 60_000; // ignore a "refreshing" flag left by a killed worker
@@ -33,11 +39,13 @@ const ERROR_TOAST_MS = 10_000;
 const HIGHLIGHT_MS = 1_600;
 const MAX_LABELS = 3;
 const MENU_SCROLL_GRACE_MS = 300;
+const TARGETS_TTL_MS = 60_000; // how long a Jira issue's reachable columns are reused
+const PREFETCH_DELAY_MS = 150;
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 const state = {
   loaded: false,
-  account: null,
+  accounts: {}, // { [provider]: account }
   prefs: { ...DEFAULT_PREFS },
   projects: [],
   cache: null,
@@ -47,6 +55,9 @@ const state = {
   online: navigator.onLine,
   // Optimistic moves not confirmed yet: taskKey -> { status, token }
   pending: new Map(),
+  // Statuses a task can reach, for sources whose workflow decides (Jira):
+  // taskKey -> { at, targets } or { at, promise } while loading
+  targets: new Map(),
   activeKey: null,
   highlightKey: null,
   menuKey: null,
@@ -55,6 +66,7 @@ const state = {
 
 const els = {
   avatar: document.getElementById('avatar'),
+  avatarInitials: document.getElementById('avatar-initials'),
   count: document.getElementById('task-count'),
   subtitle: document.getElementById('subtitle'),
   refresh: document.getElementById('refresh-btn'),
@@ -88,7 +100,7 @@ async function init() {
   setInterval(renderSubtitle, CLOCK_TICK_MS);
 
   const fetchedAt = state.cache?.fetchedAt ?? 0;
-  if (state.account && state.projects.length > 0 && Date.now() - fetchedAt > STALE_AFTER_MS) {
+  if (isConnected() && state.projects.length > 0 && Date.now() - fetchedAt > STALE_AFTER_MS) {
     refresh({ quiet: true });
   }
 }
@@ -100,7 +112,7 @@ async function loadState() {
       chrome.storage.sync.get([SYNC.PREFS, SYNC.PROJECTS]),
       chrome.storage.session.get(SESSION.SYNC_STATE).catch(() => ({})),
     ]);
-    state.account = local[LOCAL.ACCOUNT] ?? null;
+    state.accounts = local[LOCAL.ACCOUNT] ?? {};
     state.cache = local[LOCAL.CACHE] ?? null;
     state.ui = { tab: 'all', collapsed: {}, ...(local[LOCAL.UI] ?? {}) };
     state.prefs = { ...DEFAULT_PREFS, ...(sync[SYNC.PREFS] ?? {}) };
@@ -113,7 +125,7 @@ async function loadState() {
 
 function onStorageChanged(changes, area) {
   if (area === 'local') {
-    if (changes[LOCAL.ACCOUNT]) state.account = changes[LOCAL.ACCOUNT].newValue ?? null;
+    if (changes[LOCAL.ACCOUNT]) state.accounts = changes[LOCAL.ACCOUNT].newValue ?? {};
     if (changes[LOCAL.CACHE]) state.cache = changes[LOCAL.CACHE].newValue ?? null;
     if (!changes[LOCAL.ACCOUNT] && !changes[LOCAL.CACHE]) return;
   } else if (area === 'sync') {
@@ -137,14 +149,36 @@ function isRefreshing() {
   return Boolean(s?.refreshing && Date.now() - s.startedAt < REFRESH_STUCK_MS);
 }
 
-function isOffline() {
-  return !state.online || Boolean(state.cache?.offline);
+function isConnected() {
+  return Object.keys(state.accounts).length > 0;
 }
 
-/** Why status changes are disabled right now, or null if they are allowed. */
-function readOnlyReason() {
-  if (state.cache?.authError) return 'Reconnect GitHub to change status.';
-  if (isOffline()) return "You're offline. Status changes are disabled.";
+function connectedIds() {
+  return PROVIDER_IDS.filter((id) => state.accounts[id]);
+}
+
+function providerState(id) {
+  return state.cache?.providers?.[id] ?? null;
+}
+
+/** Offline when the browser is, or when every connected provider failed to reach its server. */
+function isOffline() {
+  if (!state.online) return true;
+  const ids = connectedIds();
+  return ids.length > 0 && ids.every((id) => providerState(id)?.offline);
+}
+
+/**
+ * Why status changes are disabled for this task right now, or null if they
+ * are allowed. Each provider has its own read-only state: an expired Jira
+ * token doesn't lock GitHub tasks.
+ */
+function readOnlyReason(task) {
+  const s = providerState(task.provider);
+  const label = getProvider(task.provider)?.label ?? 'this source';
+  if (s?.authError) return `Reconnect ${label} to change status.`;
+  if (s?.permissionError) return `Grant access to ${label} to change status.`;
+  if (!state.online || s?.offline) return "You're offline. Status changes are disabled.";
   return null;
 }
 
@@ -183,7 +217,7 @@ function showFilter() {
 /** True if the "Show" filter keeps the task (ignores tab and search). */
 function isShown(task) {
   if (!state.prefs.showClosed && isClosedTask(task)) return false;
-  return !(state.prefs.hideDone && isDoneStatus(task.status?.name));
+  return !(state.prefs.hideDone && isTaskDone(task));
 }
 
 function findTask(key) {
@@ -240,31 +274,47 @@ function render() {
 }
 
 function renderHeader() {
-  const { account } = state;
-  if (account?.avatarUrl && /^https:\/\/avatars\.githubusercontent\.com\//.test(account.avatarUrl)) {
-    const src = withSize(account.avatarUrl, 56);
-    if (els.avatar.getAttribute('src') !== src) els.avatar.src = src;
-    els.avatar.alt = `@${account.login}`;
-    els.avatar.title = `Signed in as @${account.login}`;
-    els.avatar.hidden = false;
-  } else {
-    els.avatar.hidden = true;
-  }
-
+  renderAvatar();
   const refreshing = isRefreshing();
   els.refresh.classList.toggle('spinning', refreshing);
   els.refresh.setAttribute('aria-busy', String(refreshing));
-  els.refresh.disabled = !account;
+  els.refresh.disabled = !isConnected();
   els.sort.value = state.prefs.sortBy;
   els.show.value = showFilter();
-  els.toolbar.hidden = !account || state.projects.length === 0;
+  els.toolbar.hidden = !isConnected() || state.projects.length === 0;
   renderSubtitle();
+}
+
+/**
+ * The GitHub avatar when GitHub is connected (img-src allows only GitHub's
+ * avatar host); otherwise initials, generated locally.
+ */
+function renderAvatar() {
+  const github = state.accounts.github;
+  const signedIn = connectedIds()
+    .map((id) => `${getProvider(id).label}: ${state.accounts[id].name || state.accounts[id].login}`)
+    .join(' · ');
+  if (github?.avatarUrl && /^https:\/\/avatars\.githubusercontent\.com\//.test(github.avatarUrl)) {
+    const src = withSize(github.avatarUrl, 56);
+    if (els.avatar.getAttribute('src') !== src) els.avatar.src = src;
+    els.avatar.alt = `@${github.login}`;
+    els.avatar.title = `Signed in to ${signedIn}`;
+    els.avatar.hidden = false;
+    els.avatarInitials.hidden = true;
+    return;
+  }
+  els.avatar.hidden = true;
+  const first = state.accounts[connectedIds()[0]];
+  els.avatarInitials.hidden = !first;
+  if (!first) return;
+  els.avatarInitials.textContent = initials(first.name || first.login);
+  els.avatarInitials.title = `Signed in to ${signedIn}`;
 }
 
 function renderSubtitle() {
   const parts = [];
   els.subtitle.replaceChildren();
-  if (!state.account) {
+  if (!isConnected()) {
     els.subtitle.textContent = 'Not connected';
     return;
   }
@@ -281,45 +331,71 @@ function renderSubtitle() {
   if (state.cache?.fetchedAt) els.subtitle.title = new Date(state.cache.fetchedAt).toLocaleString();
 }
 
+/**
+ * One banner per provider problem (expired token, revoked permission,
+ * offline, rate limit), then one per failing source. A problem with one
+ * provider never hides the others' tasks.
+ */
 function renderBanners() {
   const banners = [];
-  const { cache, account } = state;
+  const { cache } = state;
+  const shown = new Set(selectedProjects().map((p) => p.provider));
+  const broken = new Set();
 
-  if (account && cache?.authError) {
-    banners.push(
-      banner('error', [strong('GitHub disconnected. '), cache.authError.message, ' Showing saved tasks (read-only).'], {
-        label: 'Reconnect',
-        onClick: () => openOptions('account'),
-      }),
-    );
-  } else if (account && isOffline()) {
+  if (isConnected() && isOffline()) {
     banners.push(banner('warn', [strong('Offline. '), 'Showing saved tasks. Status changes are disabled.']));
   }
-
-  if (account?.warning && !cache?.authError) {
-    banners.push(banner('warn', [account.warning], { label: 'Fix', onClick: () => openOptions('account') }));
+  for (const id of connectedIds()) {
+    if (!shown.has(id) && state.ui.tab !== 'all') continue;
+    const label = getProvider(id).label;
+    const s = providerState(id);
+    const account = state.accounts[id];
+    if (s?.authError) {
+      broken.add(id);
+      banners.push(
+        banner('error', [strong(`${label}: `), s.authError.message, ' Showing saved tasks (read-only).'], {
+          label: 'Reconnect',
+          onClick: () => openOptions(`account-${id}`),
+        }),
+      );
+    } else if (s?.permissionError) {
+      broken.add(id);
+      banners.push(
+        banner('error', [strong(`${label}: `), s.permissionError.message], {
+          label: 'Grant access',
+          onClick: () => grantAccess(s.permissionError.origins),
+        }),
+      );
+    } else if (s?.offline && !isOffline()) {
+      banners.push(banner('warn', [strong(`${label}: `), s.lastError?.message ?? 'Offline. Showing saved tasks.']));
+    } else if (s?.backoffUntil && Date.parse(s.backoffUntil) > Date.now()) {
+      banners.push(banner('warn', [strong(`${label}: `), s.lastError?.message ?? 'Rate-limited. Auto-refresh is slowed down.']));
+    }
+    if (account?.warning && !s?.authError) {
+      banners.push(banner('warn', [strong(`${label}: `), account.warning], { label: 'Fix', onClick: () => openOptions(`account-${id}`) }));
+    }
+    if (s?.rateLimit?.low && !s?.authError) {
+      const reset = s.rateLimit.resetAt
+        ? new Date(s.rateLimit.resetAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        : 'soon';
+      banners.push(
+        banner('warn', [
+          strong(`${label} API limit low. `),
+          `${s.rateLimit.remaining} points left, resets at ${reset}. Auto-refresh is slowed down.`,
+        ]),
+      );
+    }
   }
 
-  if (cache?.rateLimit?.low && !cache?.authError) {
-    const reset = cache.rateLimit.resetAt
-      ? new Date(cache.rateLimit.resetAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-      : 'soon';
-    banners.push(
-      banner('warn', [
-        strong('GitHub API limit low. '),
-        `${cache.rateLimit.remaining} points left, resets at ${reset}. Auto-refresh is slowed down.`,
-      ]),
-    );
-  }
-
-  if (!cache?.authError && !isOffline()) {
+  if (!isOffline()) {
     for (const p of selectedProjects()) {
       const error = cache?.projects?.[p.key]?.error;
-      if (!error) continue;
+      if (!error || broken.has(p.provider) || providerState(p.provider)?.offline) continue;
+      // `section` says where in the settings the fix lives.
       banners.push(
         banner('error', [strong(`${projectLabel(p)}: `), error.message], {
           label: 'Settings',
-          onClick: () => openOptions('projects'),
+          onClick: () => openOptions(error.section ?? 'projects'),
         }),
       );
     }
@@ -329,7 +405,7 @@ function renderBanners() {
 }
 
 function renderTabs() {
-  const show = Boolean(state.account) && state.projects.length > 1;
+  const show = isConnected() && state.projects.length > 1;
   els.tabs.hidden = !show;
   if (!show) return;
   if (state.ui.tab !== 'all' && !state.projects.some((p) => p.key === state.ui.tab)) state.ui.tab = 'all';
@@ -338,10 +414,11 @@ function renderTabs() {
   for (const t of allTasks()) {
     if (isShown(t)) counts.set(t.projectKey, (counts.get(t.projectKey) ?? 0) + 1);
   }
-  const tabs = [{ key: 'all', label: 'All projects', count: [...counts.values()].reduce((a, b) => a + b, 0) }];
+  const tabs = [{ key: 'all', label: 'All', count: [...counts.values()].reduce((a, b) => a + b, 0) }];
   for (const p of state.projects) {
     tabs.push({
       key: p.key,
+      provider: p.provider,
       label: projectLabel(p),
       count: counts.get(p.key) ?? 0,
       error: Boolean(state.cache?.projects?.[p.key]?.error),
@@ -350,10 +427,12 @@ function renderTabs() {
 
   els.tabs.replaceChildren(
     ...tabs.map((t) => {
-      const b = el('button', { type: 'button', class: 'tab', role: 'tab', 'data-tab': t.key, title: t.label });
+      const provider = getProvider(t.provider);
+      const b = el('button', { type: 'button', class: 'tab', role: 'tab', 'data-tab': t.key, title: provider ? `${provider.label}: ${t.label}` : t.label });
       const selected = t.key === state.ui.tab;
       b.setAttribute('aria-selected', String(selected));
       b.tabIndex = selected ? 0 : -1;
+      if (provider) b.append(providerIcon(provider, 'tab-provider'));
       b.append(t.label, el('span', { class: 'tab-count' }, String(t.count)));
       if (t.error) b.append(el('span', { class: 'tab-error', title: 'This project failed to refresh' }));
       return b;
@@ -369,20 +448,27 @@ function renderList() {
   els.count.hidden = true;
 
   if (!state.loaded) return;
-  if (!state.account) {
-    renderEmpty(svgIcon('mark', 40), 'Connect GitHub', 'Tasklane shows the tasks assigned to you in your GitHub Projects. Add a token to get started.', {
-      label: 'Connect GitHub',
-      primary: true,
-      onClick: () => openOptions('account'),
-    });
+  if (!isConnected()) {
+    renderEmpty(
+      svgIcon('mark', 40),
+      'Connect a task source',
+      'Tasklane shows the tasks assigned to you in GitHub Projects, Jira and Notion. Connect one to get started; you can add the others later.',
+      PROVIDER_IDS.map((id, i) => ({
+        label: `Connect ${getProvider(id).label}`,
+        primary: i === 0,
+        icon: getProvider(id),
+        onClick: () => openOptions(`account-${id}`),
+      })),
+    );
     return;
   }
   if (state.projects.length === 0) {
-    renderEmpty(svgIcon('board', 40), 'Add a project', 'Paste the link of a GitHub Projects board in the settings, for example github.com/orgs/acme/projects/5.', {
-      label: 'Add a project',
-      primary: true,
-      onClick: () => openOptions('projects'),
-    });
+    renderEmpty(
+      svgIcon('board', 40),
+      'Add a source',
+      'Paste the link of a GitHub project, a Jira board or project, or a Notion database in the settings.',
+      { label: 'Add a source', primary: true, onClick: () => openOptions('projects') },
+    );
     return;
   }
   if (!state.cache?.fetchedAt && !hasAnyTasks()) {
@@ -427,14 +513,13 @@ function renderList() {
         onClick: () => updatePrefs(SHOW_FILTERS.all),
       });
     } else {
-      renderEmpty('🎉', 'Nothing assigned to you', 'When someone assigns you an issue or pull request in these projects, it shows up here.');
+      renderEmpty('🎉', 'Nothing assigned to you', 'When someone assigns you a task in these sources, it shows up here.');
     }
     return;
   }
 
   const ctx = {
     showProject: state.ui.tab === 'all' && state.projects.length > 1,
-    readOnly: readOnlyReason(),
     today: todayIso(),
   };
   const firstKey = view.groups.find((g) => !state.ui.collapsed[g.id])?.tasks[0]?.key ?? null;
@@ -480,7 +565,7 @@ function renderGroup(group, ctx) {
 }
 
 function renderTask(task, ctx) {
-  const options = metaFor(task.projectKey)?.statusField?.options ?? [];
+  const field = metaFor(task.projectKey)?.statusField ?? null;
   const li = el('li', { class: 'task', 'data-key': task.key, 'aria-label': task.title });
   li.tabIndex = task.key === state.activeKey ? 0 : -1;
 
@@ -496,8 +581,10 @@ function renderTask(task, ctx) {
   title.textContent = task.title;
 
   const meta = el('div', { class: 'task-meta' });
-  const ref = task.repo ? `${task.repo}#${task.number}` : 'Draft issue';
-  meta.append(el('span', { class: 'ref', title: ref }, ref));
+  const provider = getProvider(task.provider);
+  if (provider) meta.append(providerIcon(provider, 'row-provider'));
+  const ref = taskRef(task);
+  if (ref) meta.append(el('span', { class: 'ref', title: ref }, ref));
   if (ctx.showProject) {
     const p = state.projects.find((x) => x.key === task.projectKey);
     if (p) meta.append(el('span', { class: 'project-chip', title: `Project: ${projectLabel(p)}` }, projectLabel(p)));
@@ -509,7 +596,7 @@ function renderTask(task, ctx) {
   }
 
   const bottom = el('div', { class: 'task-bottom' });
-  bottom.append(fieldChips(task, ctx), mover(task, options, ctx));
+  bottom.append(fieldChips(task, ctx), mover(task, field));
   main.append(title, meta, bottom);
 
   // Column 3: copy menu
@@ -520,7 +607,7 @@ function renderTask(task, ctx) {
     'aria-label': `Copy options for ${task.title}`,
     'aria-haspopup': 'menu',
     'aria-expanded': 'false',
-    title: 'Copy link, number or branch name',
+    title: 'Copy link, ID or branch name',
     tabindex: '-1',
   });
   more.append(svgIcon('kebab', 16));
@@ -552,23 +639,38 @@ function fieldChips(task, ctx) {
   return chips;
 }
 
-function mover(task, options, ctx) {
+/** "acme/web#123" for GitHub, "PROJ-123" for Jira, the ID property for Notion. */
+function taskRef(task) {
+  if (task.repo && task.displayId) return `${task.repo}${task.displayId}`;
+  if (task.displayId) return task.displayId;
+  return task.type === 'DRAFT_ISSUE' ? 'Draft issue' : '';
+}
+
+/**
+ * Status dropdown and ← / → buttons. For sources whose workflow decides
+ * where a task can go (Jira), the reachable statuses are loaded when the row
+ * gets focus or the pointer; unreachable ones are disabled with the reason.
+ */
+function mover(task, field) {
   const box = el('div', { class: 'mover' });
-  const disabledReason = ctx.readOnly ?? (options.length === 0 ? 'This project has no status field.' : null);
-  const index = task.status ? options.findIndex((o) => o.id === task.status.optionId) : -1;
-  const prev = index > 0 ? options[index - 1] : null;
-  const next = index < options.length - 1 ? options[index + 1] : null;
+  const options = field?.options ?? [];
+  const disabledReason = readOnlyReason(task) ?? (options.length === 0 ? 'This source has no status field.' : null);
+  const targets = field?.lazyTargets ? knownTargets(task.key) : null;
+  const current = task.status?.optionId ?? null;
+  const prev = pickStepTarget(options, current, -1, targets);
+  const next = pickStepTarget(options, current, +1, targets);
+  // Until the workflow is known, ← / → stay enabled and look it up on click.
 
   const prevBtn = el('button', {
     type: 'button',
     class: 'step-btn',
     'data-role': 'prev',
     tabindex: '-1',
-    'aria-label': prev ? `Move back to ${prev.name} ([)` : 'Already in the first column',
-    title: disabledReason ?? (prev ? `Move to ${prev.name}  [` : 'First column'),
+    'aria-label': prev ? `Move back to ${prev.name} ([)` : 'Move back ([)',
+    title: disabledReason ?? (prev ? `Move to ${prev.name}  [` : targets ? 'No reachable column to the left' : 'First column'),
   });
   prevBtn.append(svgIcon('left', 14));
-  prevBtn.disabled = Boolean(disabledReason) || !prev;
+  prevBtn.disabled = Boolean(disabledReason) || !(prev || (field?.lazyTargets && !targets && current != null && options[0]?.id !== current));
 
   const select = el('select', {
     class: 'status-select',
@@ -577,9 +679,23 @@ function mover(task, options, ctx) {
     'aria-label': `Status of ${task.title}`,
     title: disabledReason ?? 'Change status',
   });
-  select.append(el('option', { value: '' }, NO_STATUS.name));
-  for (const o of options) select.append(el('option', { value: o.id }, o.name));
-  select.value = index >= 0 ? task.status.optionId : '';
+  const index = current == null ? -1 : options.findIndex((o) => o.id === current);
+  // "No status" is a choice only where the source allows clearing it.
+  if (field?.clearable || index < 0) {
+    const none = el('option', { value: '' }, NO_STATUS.name);
+    none.disabled = !field?.clearable;
+    select.append(none);
+  }
+  for (const o of options) {
+    const option = el('option', { value: o.id }, o.name);
+    const target = targets?.find((t) => t.optionId === o.id);
+    if (target && !target.reachable) {
+      option.disabled = true;
+      option.title = target.reason ?? `Can't move to ${o.name}.`;
+    }
+    select.append(option);
+  }
+  select.value = index >= 0 ? current : '';
   select.disabled = Boolean(disabledReason);
 
   const nextBtn = el('button', {
@@ -587,11 +703,11 @@ function mover(task, options, ctx) {
     class: 'step-btn',
     'data-role': 'next',
     tabindex: '-1',
-    'aria-label': next ? `Move forward to ${next.name} (])` : 'Already in the last column',
-    title: disabledReason ?? (next ? `Move to ${next.name}  ]` : 'Last column'),
+    'aria-label': next ? `Move forward to ${next.name} (])` : 'Move forward (])',
+    title: disabledReason ?? (next ? `Move to ${next.name}  ]` : targets ? 'No reachable column to the right' : 'Last column'),
   });
   nextBtn.append(svgIcon('right', 14));
-  nextBtn.disabled = Boolean(disabledReason) || !next;
+  nextBtn.disabled = Boolean(disabledReason) || !(next || (field?.lazyTargets && !targets && options[options.length - 1]?.id !== current));
 
   box.append(prevBtn, select, nextBtn);
   return box;
@@ -599,7 +715,8 @@ function mover(task, options, ctx) {
 
 function labelChip(label) {
   const chip = el('span', { class: 'label', title: label.name }, label.name);
-  // Label colors come from GitHub as 6 hex digits; anything else is ignored.
+  // Label colors come from GitHub as 6 hex digits; anything else (Jira labels
+  // have none) is ignored.
   // Set through CSSOM, which the strict CSP allows (inline style attributes it doesn't).
   if (/^[0-9a-f]{6}$/i.test(label.color ?? '')) chip.style.setProperty('--label', `#${label.color}`);
   return chip;
@@ -611,7 +728,7 @@ function renderFooter(view) {
   const truncated = selectedProjects().some((p) => state.cache?.projects?.[p.key]?.truncated);
   const info = [];
   if (hidden > 0) info.push(`${hidden} item${hidden === 1 ? '' : 's'} hidden (no access)`);
-  if (truncated) info.push('very large project: first 5,000 items only');
+  if (truncated) info.push('very large source: first 5,000 items only');
   if (info.length) parts.push(el('span', { title: info.join('. ') }, info.join(' · ')));
   else parts.push(el('span'));
 
@@ -627,15 +744,23 @@ function renderFooter(view) {
   }
 }
 
+/** Empty state with an optional action, or several (one button each). */
 function renderEmpty(art, heading, text, action) {
   const box = el('div', { class: 'empty' });
   const artBox = el('div', { class: 'empty-art', 'aria-hidden': 'true' });
   artBox.append(art);
   box.append(artBox, el('h2', {}, heading), el('p', {}, text));
-  if (action) {
-    const b = el('button', { type: 'button', class: action.primary ? 'btn btn--primary' : 'btn' }, action.label);
-    b.addEventListener('click', action.onClick);
-    box.append(b);
+  const actions = Array.isArray(action) ? action : action ? [action] : [];
+  if (actions.length > 0) {
+    const row = el('div', { class: 'empty-actions' });
+    for (const a of actions) {
+      const b = el('button', { type: 'button', class: a.primary ? 'btn btn--primary' : 'btn' });
+      if (a.icon) b.append(providerIcon(a.icon, 'btn-icon', { decorative: true }));
+      b.append(a.label);
+      b.addEventListener('click', a.onClick);
+      row.append(b);
+    }
+    box.append(row);
   }
   els.list.replaceChildren(box);
 }
@@ -734,7 +859,7 @@ function flashHighlightedRow() {
 // ---------------------------------------------------------------------------
 
 async function refresh({ quiet = false } = {}) {
-  if (!state.account) return;
+  if (!isConnected()) return;
   // Show the spinner immediately; the worker confirms through storage.session.
   state.syncState = { refreshing: true, startedAt: Date.now() };
   renderHeader();
@@ -743,7 +868,7 @@ async function refresh({ quiet = false } = {}) {
     state.syncState = { refreshing: false, startedAt: Date.now() };
     renderHeader();
   }
-  if (!quiet && result?.error && result.error.kind !== 'network' && result.error.kind !== 'unauthorized') {
+  if (!quiet && result?.error && !['network', 'unauthorized', 'noPermission'].includes(result.error.kind)) {
     showToast(result.error.message, { kind: 'error' });
   }
 }
@@ -753,7 +878,7 @@ async function refresh({ quiet = false } = {}) {
  *
  * 1. Optimistic: record the new status in `state.pending` and re-render, so
  *    the row jumps to its new group right away (with a short highlight).
- * 2. Ask the worker to save it on GitHub.
+ * 2. Ask the worker to save it at the source (GitHub, Jira or Notion).
  * 3. Success: copy the new status into our cache copy and drop the pending
  *    entry. Failure: drop the pending entry, which puts the row back where
  *    the cache says it is (rollback), and offer Retry.
@@ -762,26 +887,32 @@ async function refresh({ quiet = false } = {}) {
  */
 async function moveTask(taskKey, optionId) {
   const task = findTask(taskKey);
-  const meta = task && metaFor(task.projectKey);
-  const field = meta?.statusField;
+  const field = task && metaFor(task.projectKey)?.statusField;
   if (!task || !field) return;
 
-  const reason = readOnlyReason();
+  const reason = readOnlyReason(task);
   if (reason) {
     showToast(reason, { kind: 'error' });
     return;
   }
   const target = optionId ? field.options.find((o) => o.id === optionId) : null;
   if (optionId && !target) return;
+  if (!target && !field.clearable) return;
   const from = task.status?.optionId ?? null;
   if (from === (target?.id ?? null)) return;
+  const blocked = field.lazyTargets ? knownTargets(taskKey)?.find((t) => t.optionId === target?.id && !t.reachable) : null;
+  if (blocked) {
+    render(); // put the dropdown back on the current status
+    showToast(blocked.reason ?? `Can't move to ${target.name}.`, { kind: 'error' });
+    return;
+  }
 
   const token = Symbol('move');
-  const status = target ? { optionId: target.id, name: target.name } : null;
+  const status = target ? { optionId: target.id, name: target.name, ...(target.done === undefined ? {} : { done: target.done }) } : null;
   state.pending.set(taskKey, { status, token });
   // If the task moves into the hidden Done group its row disappears; keep the
   // keyboard position on the row that takes its place.
-  const leavesView = state.prefs.hideDone && isDoneStatus(target?.name);
+  const leavesView = state.prefs.hideDone && Boolean(status) && isTaskDone({ status });
   const all = rows();
   const index = all.indexOf(rowFor(taskKey));
   const neighbor = index >= 0 ? all[index + 1] ?? all[index - 1] : null;
@@ -789,34 +920,102 @@ async function moveTask(taskKey, optionId) {
   state.highlightKey = leavesView ? null : taskKey;
   render();
 
-  const result = await sendMessage({
-    type: 'moveStatus',
-    projectId: meta.id,
-    itemId: task.itemId,
-    fieldId: field.id,
-    optionId: target?.id ?? null,
-    taskKey,
-  });
+  const result = await sendMessage({ type: 'moveStatus', sourceKey: task.projectKey, taskKey, optionId: target?.id ?? null });
   if (state.pending.get(taskKey)?.token !== token) return; // a newer move took over
+  // The workflow position changed, so the reachable statuses did too.
+  state.targets.delete(taskKey);
 
   const toName = target?.name ?? NO_STATUS.name;
   if (result?.ok) {
-    patchLocalTask(task.projectKey, taskKey, { status, updatedAt: result.updatedAt ?? task.updatedAt });
+    patchLocalTask(task.projectKey, taskKey, { status: result.status ?? status, updatedAt: result.updatedAt ?? task.updatedAt });
     state.pending.delete(taskKey);
     render();
-    showToast(`Moved to ${toName}`, { action: 'Undo', onAction: () => moveTask(taskKey, from) });
+    // Jira can only undo along a transition back, which may not exist.
+    const undo = field.lazyTargets ? {} : { action: 'Undo', onAction: () => moveTask(taskKey, from) };
+    showToast(`Moved to ${toName}`, undo);
   } else {
     state.pending.delete(taskKey);
     state.highlightKey = taskKey;
     state.activeKey = taskKey;
     render();
-    const message = result?.error?.message ?? 'Unknown error.';
-    showToast(`Couldn't move “${shorten(task.title, 40)}” to ${toName}. ${message}`, {
+    const error = result?.error ?? { message: 'Unknown error.' };
+    const label = getProvider(task.provider)?.label ?? 'the source';
+    // Moves that need Jira's own screen can't be retried from here: open the issue instead.
+    const opensIssue = error.kind === 'needsFields' || error.kind === 'noTransition';
+    showToast(`Couldn't move “${shorten(task.title, 40)}” to ${toName}. ${error.message}`, {
       kind: 'error',
-      action: 'Retry',
-      onAction: () => moveTask(taskKey, target?.id ?? null),
+      action: opensIssue ? `Open in ${label}` : 'Retry',
+      onAction: opensIssue ? () => openTask(taskKey) : () => moveTask(taskKey, target?.id ?? null),
     });
   }
+}
+
+/** Reachable statuses for a task, if loaded recently; else null. */
+function knownTargets(taskKey) {
+  const entry = state.targets.get(taskKey);
+  if (!entry?.targets || Date.now() - entry.at > TARGETS_TTL_MS) return null;
+  return entry.targets;
+}
+
+/**
+ * Loads (once, then reuses for a minute) the statuses a task can reach.
+ * Only sources with `lazyTargets` (Jira) need this. Never throws: on error
+ * it returns null and the worker checks again when the move is made.
+ */
+async function ensureTargets(task) {
+  const field = metaFor(task.projectKey)?.statusField;
+  if (!field?.lazyTargets || readOnlyReason(task)) return null;
+  const known = knownTargets(task.key);
+  if (known) return known;
+  const entry = state.targets.get(task.key);
+  if (entry?.promise && Date.now() - entry.at < TARGETS_TTL_MS) return entry.promise;
+
+  const promise = sendMessage({ type: 'getMoveTargets', sourceKey: task.projectKey, taskKey: task.key }).then((result) => {
+    if (!Array.isArray(result?.targets)) {
+      state.targets.delete(task.key);
+      return null;
+    }
+    state.targets.set(task.key, { at: Date.now(), targets: result.targets });
+    updateRowTargets(task.key);
+    return result.targets;
+  });
+  state.targets.set(task.key, { at: Date.now(), promise });
+  return promise;
+}
+
+/**
+ * Applies newly loaded targets to one row without re-rendering the list, so
+ * an open dropdown stays open.
+ */
+function updateRowTargets(taskKey) {
+  const row = rowFor(taskKey);
+  const task = findTask(taskKey);
+  if (!row || !task) return;
+  const fresh = mover(task, metaFor(task.projectKey)?.statusField);
+  const old = row.querySelector('.mover');
+  const select = old?.querySelector('select');
+  if (!old) return;
+  if (select && document.activeElement === select) {
+    // Only toggle the options while the user is in the dropdown.
+    for (const option of select.options) {
+      const updated = fresh.querySelector(`option[value="${CSS.escape(option.value)}"]`);
+      option.disabled = Boolean(updated?.disabled);
+      option.title = updated?.title ?? '';
+    }
+    return;
+  }
+  const focusedRole = old.contains(document.activeElement) ? document.activeElement.dataset.role : null;
+  old.replaceWith(fresh);
+  if (focusedRole) fresh.querySelector(`[data-role="${focusedRole}"]:not(:disabled)`)?.focus({ preventScroll: true });
+}
+
+let prefetchTimer = 0;
+function prefetchTargets(row) {
+  clearTimeout(prefetchTimer);
+  prefetchTimer = setTimeout(() => {
+    const task = findTask(row.dataset.key);
+    if (task) ensureTargets(task);
+  }, PREFETCH_DELAY_MS);
 }
 
 function patchLocalTask(projectKey, taskKey, patch) {
@@ -824,20 +1023,39 @@ function patchLocalTask(projectKey, taskKey, patch) {
   if (task) Object.assign(task, patch);
 }
 
-function stepTask(taskKey, direction) {
+/**
+ * ← / →: moves to the nearest column in that direction the task can reach.
+ * Every column is reachable on GitHub and Notion; on Jira only those a
+ * workflow transition leads to.
+ */
+async function stepTask(taskKey, direction) {
   const task = findTask(taskKey);
-  const options = task ? metaFor(task.projectKey)?.statusField?.options ?? [] : [];
-  if (!task || options.length === 0) return;
-  const index = task.status ? options.findIndex((o) => o.id === task.status.optionId) : -1;
-  const target = options[index + direction];
-  // From "No status", → goes to the first column; ← does nothing.
-  if (index === -1 && direction < 0) return;
+  const field = task ? metaFor(task.projectKey)?.statusField : null;
+  if (!task || !field?.options.length) return;
+  const targets = field.lazyTargets ? await ensureTargets(task) : null;
+  const latest = findTask(taskKey) ?? task;
+  const target = pickStepTarget(field.options, latest.status?.optionId ?? null, direction, targets);
   if (target) moveTask(taskKey, target.id);
+  else if (targets) showToast(`No reachable column to the ${direction < 0 ? 'left' : 'right'} in this workflow.`, { kind: 'error' });
 }
 
 function openTask(taskKey, { background = false } = {}) {
   const task = findTask(taskKey);
-  if (task) openGitHubUrl(task.url, { background });
+  if (task) openTaskUrl(task.url, { background });
+}
+
+/**
+ * "Grant access" on a revoked host permission. permissions.request must run
+ * inside the click, before any await. The worker refreshes when it is granted.
+ */
+function grantAccess(origins) {
+  if (!Array.isArray(origins) || origins.length === 0) return;
+  chrome.permissions
+    .request({ origins })
+    .then((granted) => {
+      if (!granted) showToast('Access was not granted. Tasks from this source stay read-only.', { kind: 'error' });
+    })
+    .catch(() => openOptions('account'));
 }
 
 function openOptions(section) {
@@ -874,7 +1092,9 @@ function openMenu(button, taskKey) {
   if (!task) return;
   state.menuKey = taskKey;
   menuOpenedAt = Date.now();
-  els.menu.querySelector('[data-copy="number"]').hidden = task.number == null;
+  const idItem = els.menu.querySelector('[data-copy="number"]');
+  idItem.hidden = !task.displayId;
+  idItem.textContent = `Copy ${task.displayId ?? 'ID'}`;
   els.menu.hidden = false;
   button.setAttribute('aria-expanded', 'true');
 
@@ -900,8 +1120,8 @@ async function copyFromMenu(kind) {
   const task = findTask(state.menuKey);
   closeMenu({ restoreFocus: true });
   if (!task) return;
-  const text = kind === 'link' ? task.url : kind === 'number' ? `#${task.number}` : branchName(task);
-  const what = kind === 'link' ? 'Link' : kind === 'number' ? `#${task.number}` : `Branch name “${text}”`;
+  const text = kind === 'link' ? task.url : kind === 'number' ? task.displayId : branchName(task);
+  const what = kind === 'link' ? 'Link' : kind === 'number' ? task.displayId : `Branch name “${text}”`;
   try {
     await navigator.clipboard.writeText(text);
     showToast(`${what} copied`);
@@ -990,7 +1210,17 @@ function bindEvents() {
   });
   els.list.addEventListener('focusin', (e) => {
     const row = e.target.closest('.task');
-    if (row) setActiveRow(row, { focus: false });
+    if (row) {
+      setActiveRow(row, { focus: false });
+      prefetchTargets(row);
+    }
+  });
+  els.list.addEventListener('pointerover', (e) => {
+    const row = e.target.closest('.task');
+    if (row && row.dataset.key !== els.list.dataset.hoverKey) {
+      els.list.dataset.hoverKey = row.dataset.key;
+      prefetchTargets(row);
+    }
   });
   els.list.addEventListener('focusout', () => {
     // Flush a render that waited for the status dropdown to close.
@@ -1223,6 +1453,27 @@ const ICONS = {
   ],
 };
 
+/**
+ * A provider's icon, parsed from the constant SVG string in its module.
+ * Never used with API data, so DOMParser here is safe under the strict CSP.
+ * Decorative icons (next to a label that already names the provider) get no
+ * screen-reader text.
+ */
+const providerIconCache = new Map();
+function providerIcon(provider, className, { decorative = false } = {}) {
+  if (!providerIconCache.has(provider.id)) {
+    const doc = new DOMParser().parseFromString(provider.icon, 'image/svg+xml');
+    providerIconCache.set(provider.id, doc.documentElement);
+  }
+  const svg = document.importNode(providerIconCache.get(provider.id), true);
+  svg.setAttribute('class', `provider-icon ${className ?? ''}`.trim());
+  svg.setAttribute('aria-hidden', 'true');
+  if (decorative) return svg;
+  const wrap = el('span', { class: 'provider-icon-wrap', title: provider.label });
+  wrap.append(svg, el('span', { class: 'sr-only' }, provider.label));
+  return wrap;
+}
+
 function svgIcon(name, size = 16, className) {
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('viewBox', '0 0 16 16');
@@ -1242,6 +1493,12 @@ function svgIcon(name, size = 16, className) {
 }
 
 function stateIcon(task) {
+  if (task.type === 'TASK') {
+    const what = task.issueType ?? `${getProvider(task.provider)?.label ?? ''} task`.trim();
+    return isTaskDone(task)
+      ? { name: 'issueDone', className: 'state-done', label: `${what} (done)` }
+      : { name: 'issueOpen', className: 'state-open', label: what };
+  }
   if (task.type === 'DRAFT_ISSUE') return { name: 'draft', className: 'state-muted', label: 'Draft issue' };
   if (task.type === 'PULL_REQUEST') {
     if (task.state === 'MERGED') return { name: 'prMerged', className: 'state-done', label: 'Merged pull request' };

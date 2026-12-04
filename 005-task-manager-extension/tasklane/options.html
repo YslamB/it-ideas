@@ -14,11 +14,11 @@
         <img src="icons/icon48.png" alt="" width="32" height="32" class="logo" />
         <div>
           <h1>Tasklane</h1>
-          <p class="tagline">Your GitHub Projects tasks, one click away.</p>
+          <p class="tagline">Your GitHub, Jira and Notion tasks, one click away.</p>
         </div>
         <nav class="page-nav" aria-label="Sections">
-          <a href="#account">Account</a>
-          <a href="#projects">Projects</a>
+          <a href="#account">Accounts</a>
+          <a href="#projects">Sources</a>
           <a href="#preferences">Preferences</a>
           <a href="#data">Data</a>
         </nav>
@@ -26,117 +26,268 @@
     </header>
 
     <main class="wrap">
-      <!-- Account -->
+      <!-- Accounts -->
       <section class="card" id="account" aria-labelledby="account-title">
         <div class="card-head">
-          <h2 id="account-title">GitHub account</h2>
-          <span class="pill" id="account-pill">Not connected</span>
-        </div>
-
-        <div class="connected" id="connected" hidden>
-          <img class="connected-avatar" id="connected-avatar" alt="" width="48" height="48" />
-          <div class="connected-text">
-            <p class="connected-name">Connected as <strong id="connected-login"></strong></p>
-            <p class="muted" id="connected-detail"></p>
-          </div>
-          <div class="connected-actions">
-            <button type="button" class="btn" id="replace-token">Replace token</button>
-            <button type="button" class="btn btn--danger" id="disconnect">Disconnect</button>
-          </div>
-        </div>
-        <p class="notice notice--warn" id="account-warning" hidden></p>
-
-        <form id="token-form" class="token-form" novalidate>
-          <p>
-            Tasklane reads your projects with a <strong>personal access token</strong>. The token is stored only in this
-            browser (<code>chrome.storage.local</code>) and is sent only to <code>api.github.com</code>.
-          </p>
-
-          <details class="howto" open>
-            <summary>Classic token <span class="tag">recommended</span></summary>
-            <ol>
-              <li>
-                Open <a id="classic-token-link" target="_blank" rel="noopener noreferrer">Create a classic token on GitHub</a>.
-                The right scopes are already ticked.
-              </li>
-              <li>
-                Keep these scopes: <code>project</code> (read and write), <code>repo</code> (to read issues in private
-                repositories; <code>public_repo</code> is enough if all your repos are public) and <code>read:org</code>.
-              </li>
-              <li>Choose an expiration, click <em>Generate token</em> and copy it.</li>
-            </ol>
-          </details>
-
-          <details class="howto">
-            <summary>Fine-grained token</summary>
-            <ol>
-              <li>Open <a id="fine-token-link" target="_blank" rel="noopener noreferrer">Create a fine-grained token</a>.</li>
-              <li><em>Resource owner</em>: the organization that owns the project.</li>
-              <li><em>Repository access</em>: all repositories, or the ones whose issues are on your board.</li>
-              <li>
-                <em>Organization permissions</em> → <strong>Projects: Read and write</strong>. <em>Repository permissions</em> →
-                <strong>Issues: Read</strong> and <strong>Pull requests: Read</strong>.
-              </li>
-              <li>Some organizations block fine-grained tokens or need an admin to approve them. If that happens, use a classic token.</li>
-            </ol>
-          </details>
-
-          <p class="notice">
-            <strong>Organization uses SAML single sign-on?</strong> After creating the token, open your
-            <a id="tokens-page-link" target="_blank" rel="noopener noreferrer">tokens page</a>, click
-            <em>Configure SSO</em> next to the token and <em>Authorize</em> the organization.
-          </p>
-
-          <label class="field-label" for="token-input">Token</label>
-          <div class="token-row">
-            <input
-              id="token-input"
-              type="password"
-              autocomplete="off"
-              autocapitalize="off"
-              spellcheck="false"
-              placeholder="ghp_…  or  github_pat_…"
-              aria-describedby="token-status"
-            />
-            <button type="button" class="btn" id="toggle-token" aria-pressed="false" aria-controls="token-input">Show</button>
-          </div>
-          <div class="row-actions">
-            <button type="submit" class="btn btn--primary" id="save-token">Test &amp; save</button>
-            <button type="button" class="btn" id="cancel-token" hidden>Cancel</button>
-          </div>
-          <p class="status" id="token-status" role="status" aria-live="polite"></p>
-        </form>
-      </section>
-
-      <!-- Projects -->
-      <section class="card" id="projects" aria-labelledby="projects-title">
-        <div class="card-head">
-          <h2 id="projects-title">Projects</h2>
-          <span class="pill" id="projects-pill">0</span>
+          <h2 id="account-title">Accounts</h2>
         </div>
         <p class="muted">
-          Paste the link of a GitHub Projects board. Any of these work:
-          <code>github.com/orgs/&lt;org&gt;/projects/&lt;n&gt;</code>,
-          <code>…/projects/&lt;n&gt;/views/&lt;v&gt;</code>,
-          <code>github.com/users/&lt;user&gt;/projects/&lt;n&gt;</code>.
+          Connect any of these, in any combination, now or later. Each token is stored only in this browser
+          (<code>chrome.storage.local</code>) and is sent only to its own service.
         </p>
+
+        <!-- GitHub -->
+        <article class="provider-card" id="account-github" data-provider="github" aria-labelledby="github-title">
+          <div class="provider-head">
+            <span class="provider-logo" data-icon="github" aria-hidden="true"></span>
+            <h3 id="github-title">GitHub</h3>
+            <span class="pill" id="github-pill">Not connected</span>
+          </div>
+
+          <div class="connected" id="github-connected" hidden>
+            <img class="connected-avatar" id="github-avatar" alt="" width="48" height="48" hidden />
+            <span class="connected-avatar connected-initials" id="github-initials" aria-hidden="true" hidden></span>
+            <div class="connected-text">
+              <p class="connected-name">Connected as <strong id="github-login"></strong></p>
+              <p class="muted" id="github-detail"></p>
+            </div>
+            <div class="connected-actions">
+              <button type="button" class="btn" id="github-replace">Replace token</button>
+              <button type="button" class="btn btn--danger" id="github-disconnect">Disconnect</button>
+            </div>
+          </div>
+          <p class="notice notice--warn" id="github-warning" hidden></p>
+
+          <form id="github-form" class="token-form" novalidate>
+            <p>
+              Tasklane reads your projects with a <strong>personal access token</strong>, sent only to
+              <code>api.github.com</code>.
+            </p>
+
+            <details class="howto" id="github-howto">
+              <summary>How to get a token</summary>
+              <h4>Classic token <span class="tag">recommended</span></h4>
+              <ol>
+                <li>
+                  Open <a id="classic-token-link" target="_blank" rel="noopener noreferrer">Create a classic token on GitHub</a>.
+                  The right scopes are already ticked.
+                </li>
+                <li>
+                  Keep these scopes: <code>project</code> (read and write), <code>repo</code> (to read issues in private
+                  repositories; <code>public_repo</code> is enough if all your repos are public) and <code>read:org</code>.
+                </li>
+                <li>Choose an expiration, click <em>Generate token</em> and copy it.</li>
+              </ol>
+              <h4>Fine-grained token</h4>
+              <ol>
+                <li>Open <a id="fine-token-link" target="_blank" rel="noopener noreferrer">Create a fine-grained token</a>.</li>
+                <li><em>Resource owner</em>: the organization that owns the project.</li>
+                <li><em>Repository access</em>: all repositories, or the ones whose issues are on your board.</li>
+                <li>
+                  <em>Organization permissions</em> → <strong>Projects: Read and write</strong>. <em>Repository permissions</em> →
+                  <strong>Issues: Read</strong> and <strong>Pull requests: Read</strong>.
+                </li>
+                <li>Some organizations block fine-grained tokens or need an admin to approve them. If that happens, use a classic token.</li>
+              </ol>
+              <p class="notice">
+                <strong>Organization uses SAML single sign-on?</strong> After creating the token, open your
+                <a id="tokens-page-link" target="_blank" rel="noopener noreferrer">tokens page</a>, click
+                <em>Configure SSO</em> next to the token and <em>Authorize</em> the organization.
+              </p>
+            </details>
+
+            <label class="field-label" for="github-token">Token</label>
+            <div class="token-row">
+              <input
+                id="github-token"
+                name="token"
+                type="password"
+                autocomplete="off"
+                autocapitalize="off"
+                spellcheck="false"
+                placeholder="ghp_…  or  github_pat_…"
+                aria-describedby="github-status"
+              />
+              <button type="button" class="btn" data-toggle="github-token" aria-pressed="false" aria-controls="github-token">Show</button>
+            </div>
+            <div class="row-actions">
+              <button type="submit" class="btn btn--primary" id="github-save">Test &amp; save</button>
+              <button type="button" class="btn" id="github-cancel" hidden>Cancel</button>
+            </div>
+            <p class="status" id="github-status" role="status" aria-live="polite"></p>
+          </form>
+        </article>
+
+        <!-- Jira -->
+        <article class="provider-card" id="account-jira" data-provider="jira" aria-labelledby="jira-title">
+          <div class="provider-head">
+            <span class="provider-logo" data-icon="jira" aria-hidden="true"></span>
+            <h3 id="jira-title">Jira</h3>
+            <span class="pill" id="jira-pill">Not connected</span>
+          </div>
+
+          <div class="connected" id="jira-connected" hidden>
+            <span class="connected-avatar connected-initials" id="jira-initials" aria-hidden="true"></span>
+            <div class="connected-text">
+              <p class="connected-name">Connected as <strong id="jira-login"></strong></p>
+              <p class="muted" id="jira-detail"></p>
+            </div>
+            <div class="connected-actions">
+              <button type="button" class="btn" id="jira-replace">Replace token</button>
+              <button type="button" class="btn btn--danger" id="jira-disconnect">Disconnect</button>
+            </div>
+          </div>
+          <p class="notice notice--warn" id="jira-warning" hidden></p>
+
+          <form id="jira-form" class="token-form" novalidate>
+            <p>
+              Jira Cloud only. Tasklane signs in with your email and an <strong>API token</strong>, sent only to your own
+              <code>&lt;site&gt;.atlassian.net</code>. Chrome asks you to allow that one site when you click
+              <em>Test &amp; save</em>.
+            </p>
+
+            <details class="howto" id="jira-howto">
+              <summary>How to get a token</summary>
+              <ol>
+                <li>
+                  Open <a id="jira-token-link" target="_blank" rel="noopener noreferrer">your Atlassian API tokens</a> and click
+                  <em>Create API token</em> (the plain one, not “with scopes”).
+                </li>
+                <li>Name it “Tasklane”, choose an expiry date, click <em>Create</em> and copy the token.</li>
+                <li>
+                  <em>Site</em>: the address you open Jira at, for example <code>https://acme.atlassian.net</code>.
+                  <em>Email</em>: the email of your Atlassian account.
+                </li>
+              </ol>
+            </details>
+
+            <div class="field-grid">
+              <div>
+                <label class="field-label" for="jira-site">Site</label>
+                <input id="jira-site" name="site" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://acme.atlassian.net" aria-describedby="jira-status" />
+              </div>
+              <div>
+                <label class="field-label" for="jira-email">Email</label>
+                <input id="jira-email" name="email" type="email" autocomplete="email" spellcheck="false" placeholder="you@example.com" aria-describedby="jira-status" />
+              </div>
+            </div>
+            <label class="field-label" for="jira-token">API token</label>
+            <div class="token-row">
+              <input id="jira-token" name="apiToken" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ATATT…" aria-describedby="jira-status" />
+              <button type="button" class="btn" data-toggle="jira-token" aria-pressed="false" aria-controls="jira-token">Show</button>
+            </div>
+            <div class="row-actions">
+              <button type="submit" class="btn btn--primary" id="jira-save">Test &amp; save</button>
+              <button type="button" class="btn" id="jira-cancel" hidden>Cancel</button>
+            </div>
+            <p class="status" id="jira-status" role="status" aria-live="polite"></p>
+          </form>
+        </article>
+
+        <!-- Notion -->
+        <article class="provider-card" id="account-notion" data-provider="notion" aria-labelledby="notion-title">
+          <div class="provider-head">
+            <span class="provider-logo" data-icon="notion" aria-hidden="true"></span>
+            <h3 id="notion-title">Notion</h3>
+            <span class="pill" id="notion-pill">Not connected</span>
+          </div>
+
+          <div class="connected" id="notion-connected" hidden>
+            <span class="connected-avatar connected-initials" id="notion-initials" aria-hidden="true"></span>
+            <div class="connected-text">
+              <p class="connected-name">Connected to <strong id="notion-login"></strong></p>
+              <p class="muted" id="notion-detail"></p>
+            </div>
+            <div class="connected-actions">
+              <button type="button" class="btn" id="notion-replace">Replace secret</button>
+              <button type="button" class="btn btn--danger" id="notion-disconnect">Disconnect</button>
+            </div>
+          </div>
+          <p class="notice notice--warn" id="notion-warning" hidden></p>
+
+          <div class="me-picker" id="notion-me" hidden>
+            <label class="field-label" for="notion-me-search">Which Notion user are you?</label>
+            <p class="muted">
+              The integration signs in as a bot, so Tasklane can't tell who you are. Pick yourself once; tasks whose
+              assignee is this person are yours.
+            </p>
+            <input id="notion-me-search" type="search" autocomplete="off" spellcheck="false" placeholder="Search people" aria-controls="notion-me-list" />
+            <select id="notion-me-list" size="6" aria-label="People in this Notion workspace"></select>
+            <div class="row-actions">
+              <button type="button" class="btn btn--primary" id="notion-me-save">Save</button>
+              <button type="button" class="btn" id="notion-me-reload">Reload list</button>
+            </div>
+            <p class="status" id="notion-me-status" role="status" aria-live="polite"></p>
+          </div>
+
+          <form id="notion-form" class="token-form" novalidate>
+            <p>
+              Tasklane uses an <strong>internal integration secret</strong>, sent only to <code>api.notion.com</code>.
+              Chrome asks you to allow that site when you click <em>Test &amp; save</em>.
+            </p>
+
+            <details class="howto" id="notion-howto">
+              <summary>How to get a token</summary>
+              <ol>
+                <li>
+                  Open <a id="notion-integrations-link" target="_blank" rel="noopener noreferrer">your Notion integrations</a>,
+                  click <em>New integration</em>, choose <em>Internal</em> and your workspace.
+                </li>
+                <li>
+                  Under <em>Capabilities</em>, turn on <strong>Read content</strong>, <strong>Update content</strong> and
+                  <strong>Read user information</strong> (needed to list people). Save.
+                </li>
+                <li>Copy the <em>Internal Integration Secret</em> (it starts with <code>ntn_</code>).</li>
+                <li>
+                  <strong>Share each database with it:</strong> open the database in Notion → <em>•••</em> →
+                  <em>Connections</em> → add your integration. Without this, Notion answers “not found” for that database.
+                </li>
+              </ol>
+            </details>
+
+            <label class="field-label" for="notion-token">Integration secret</label>
+            <div class="token-row">
+              <input id="notion-token" name="token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ntn_…" aria-describedby="notion-status" />
+              <button type="button" class="btn" data-toggle="notion-token" aria-pressed="false" aria-controls="notion-token">Show</button>
+            </div>
+            <div class="row-actions">
+              <button type="submit" class="btn btn--primary" id="notion-save">Test &amp; save</button>
+              <button type="button" class="btn" id="notion-cancel" hidden>Cancel</button>
+            </div>
+            <p class="status" id="notion-status" role="status" aria-live="polite"></p>
+          </form>
+        </article>
+      </section>
+
+      <!-- Sources -->
+      <section class="card" id="projects" aria-labelledby="projects-title">
+        <div class="card-head">
+          <h2 id="projects-title">Sources</h2>
+          <span class="pill" id="projects-pill">0</span>
+        </div>
+        <p class="muted">Paste the link of a board you work from. Any of these work:</p>
+        <ul class="examples">
+          <li><strong>GitHub project</strong>: <code>github.com/orgs/&lt;org&gt;/projects/&lt;n&gt;</code>, <code>…/views/&lt;v&gt;</code>, <code>github.com/users/&lt;user&gt;/projects/&lt;n&gt;</code></li>
+          <li><strong>Jira board or project</strong>: <code>&lt;site&gt;.atlassian.net/jira/software/projects/&lt;KEY&gt;/boards/&lt;id&gt;</code>, <code>&lt;site&gt;.atlassian.net/browse/&lt;KEY&gt;</code></li>
+          <li><strong>Notion database</strong>: <code>notion.so/&lt;workspace&gt;/&lt;title&gt;-&lt;id&gt;?v=…</code>, <code>app.notion.com/p/&lt;id&gt;?v=…</code>, or just the database id</li>
+        </ul>
         <form id="add-form" class="add-form" novalidate>
-          <label class="sr-only" for="project-url">Project link</label>
+          <label class="sr-only" for="project-url">Source link</label>
           <input
             id="project-url"
             type="text"
             inputmode="url"
             autocomplete="off"
             spellcheck="false"
-            placeholder="https://github.com/orgs/acme/projects/5"
+            placeholder="Paste a GitHub, Jira or Notion link"
             aria-describedby="add-status"
           />
-          <button type="submit" class="btn btn--primary" id="add-btn">Add project</button>
+          <button type="submit" class="btn btn--primary" id="add-btn">Add source</button>
         </form>
         <p class="status" id="add-status" role="status" aria-live="polite"></p>
 
-        <ul class="project-list" id="project-list" aria-label="Your projects"></ul>
-        <p class="empty-note" id="projects-empty">No projects yet. Add one above to see your tasks.</p>
+        <ul class="project-list" id="project-list" aria-label="Your sources"></ul>
+        <p class="empty-note" id="projects-empty">No sources yet. Add one above to see your tasks.</p>
       </section>
 
       <!-- Preferences -->
@@ -149,7 +300,7 @@
         <div class="pref">
           <div class="pref-text">
             <label for="pref-refresh">Auto-refresh</label>
-            <p class="muted">How often Tasklane checks GitHub in the background.</p>
+            <p class="muted">How often Tasklane checks your sources in the background.</p>
           </div>
           <select id="pref-refresh">
             <option value="0">Off</option>
@@ -162,7 +313,7 @@
         <div class="pref">
           <div class="pref-text">
             <label for="pref-badge">Toolbar badge</label>
-            <p class="muted">The number shown on the Tasklane icon.</p>
+            <p class="muted">The number shown on the Tasklane icon, across all sources.</p>
           </div>
           <div class="pref-controls">
             <select id="pref-badge">
@@ -177,7 +328,10 @@
         <div class="pref">
           <div class="pref-text">
             <label for="pref-hide-done">Hide the “Done” group</label>
-            <p class="muted">Done-like columns (Done, Shipped, Closed…) are left out of the list. The “Show” filter in the popup changes this too.</p>
+            <p class="muted">
+              Done-like columns (Done, Shipped, Closed…, Jira's done category, Notion's Complete group) are left out of the
+              list. The “Show” filter in the popup changes this too.
+            </p>
           </div>
           <input type="checkbox" class="switch" id="pref-hide-done" />
         </div>
@@ -185,7 +339,7 @@
         <div class="pref">
           <div class="pref-text">
             <label for="pref-show-closed">Show closed issues and merged PRs</label>
-            <p class="muted">Off: only open issues, open PRs and drafts are listed.</p>
+            <p class="muted">GitHub only. Off: only open issues, open PRs and drafts are listed.</p>
           </div>
           <input type="checkbox" class="switch" id="pref-show-closed" />
         </div>
@@ -193,7 +347,7 @@
         <div class="pref">
           <div class="pref-text">
             <label for="pref-notify">Notify me about new tasks</label>
-            <p class="muted">A desktop notification when a task is newly assigned to you. Chrome will ask for permission.</p>
+            <p class="muted">A desktop notification when a task is newly assigned to you, from any source. Chrome will ask for permission.</p>
           </div>
           <input type="checkbox" class="switch" id="pref-notify" />
         </div>
@@ -214,8 +368,9 @@
 
       <footer class="page-footer">
         <p>
-          Tasklane talks only to <code>api.github.com</code>. No analytics, no servers of our own, no third parties.
-          <a href="PRIVACY.md" target="_blank">Privacy policy</a> · <span id="version"></span>
+          Tasklane talks only to the services you connect: <code>api.github.com</code>, your own
+          <code>&lt;site&gt;.atlassian.net</code> and <code>api.notion.com</code>. No analytics, no servers of our own, no
+          third parties. <a href="PRIVACY.md" target="_blank">Privacy policy</a> · <span id="version"></span>
         </p>
       </footer>
     </main>

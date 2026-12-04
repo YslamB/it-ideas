@@ -1,11 +1,17 @@
 // Tasklane: service worker.
 //
-// Owns everything that talks to GitHub: the token, refreshes, the task cache,
-// the toolbar badge, auto-refresh alarms and notifications. MV3 workers are
-// stopped after ~30 s of idle, so nothing important lives only in memory:
-// the cache is in chrome.storage.local, short-lived state in storage.session.
+// Owns everything that talks to GitHub, Jira and Notion: credentials,
+// refreshes, the task cache, the toolbar badge, auto-refresh alarms and
+// notifications. MV3 workers are stopped after ~30 s of idle, so nothing
+// important lives only in memory: the cache is in chrome.storage.local,
+// short-lived state in storage.session.
+//
+// The worker never branches on a provider's name: everything provider-specific
+// goes through the interface in providers/index.js.
 
-import * as gh from './github.js';
+import { PROVIDER_IDS, getProvider, detectProvider } from './providers/index.js';
+import { ErrorKind, toPlainError } from './providers/common.js';
+import { migrateStorage, LEGACY_TOKEN_KEY } from './migrate.js';
 import {
   LOCAL,
   SYNC,
@@ -15,14 +21,13 @@ import {
   badgeText,
   flattenTasks,
   isClosedTask,
-  isDoneStatus,
-  isGitHubUrl,
+  isTaskDone,
+  isTaskUrl,
   projectLabel,
 } from './shared.js';
 
 const ALARM_NAME = 'tasklane-refresh';
-const PROJECT_CONCURRENCY = 2;
-const SLOW_REFRESH_MINUTES = 60; // used while the rate limit is low
+const SLOW_REFRESH_MINUTES = 60; // used while a provider is rate-limited
 const MAX_NOTIFICATIONS = 3;
 const NOTIFICATION_PREFIX = 'tasklane|';
 const BADGE_COLOR = '#1f6feb';
@@ -31,35 +36,79 @@ const RECENT_MOVE_TTL_MS = 5 * 60_000;
 const STARTUP_STALE_MS = 5 * 60_000;
 
 // ---------------------------------------------------------------------------
-// Token: the one seam for authentication
+// Credentials: the one seam for authentication
 // ---------------------------------------------------------------------------
 
 /**
- * Returns the GitHub token, or null when not connected.
- * This is the only place that reads it. To switch from a pasted PAT to the
- * OAuth Device Flow later, change this function (and saveToken) only.
+ * Returns a provider's credentials, or null when it is not connected.
+ * This is the only place that reads them. To switch a provider from a
+ * pasted token to OAuth later (GitHub Device Flow, Atlassian OAuth 2.0 3LO,
+ * Notion public-integration OAuth), change this function and
+ * saveCredentials() only.
  */
-async function getToken() {
+async function getCredentials(provider) {
   try {
-    const { [LOCAL.TOKEN]: token } = await chrome.storage.local.get(LOCAL.TOKEN);
-    return typeof token === 'string' && token ? token : null;
+    const { [LOCAL.CREDENTIALS]: all } = await chrome.storage.local.get(LOCAL.CREDENTIALS);
+    const creds = all?.[provider];
+    return creds && typeof creds === 'object' ? creds : null;
   } catch {
     return null;
   }
 }
 
-async function getAccount() {
-  const { [LOCAL.ACCOUNT]: account } = await chrome.storage.local.get(LOCAL.ACCOUNT);
-  return account ?? null;
+/** Stores (or, with null, deletes) one provider's credentials. */
+async function saveCredentials(provider, creds) {
+  const { [LOCAL.CREDENTIALS]: all = {} } = await chrome.storage.local.get(LOCAL.CREDENTIALS);
+  if (creds) all[provider] = creds;
+  else delete all[provider];
+  await chrome.storage.local.set({ [LOCAL.CREDENTIALS]: all });
+}
+
+async function getAccounts() {
+  const { [LOCAL.ACCOUNT]: accounts } = await chrome.storage.local.get(LOCAL.ACCOUNT);
+  return accounts && typeof accounts === 'object' ? accounts : {};
 }
 
 async function getCache() {
   const { [LOCAL.CACHE]: cache } = await chrome.storage.local.get(LOCAL.CACHE);
-  return cache ?? { fetchedAt: null, login: null, projects: {}, rateLimit: null, authError: null, offline: false };
+  return { fetchedAt: null, projects: {}, providers: {}, ...(cache ?? {}) };
 }
 
 async function setCache(cache) {
   await chrome.storage.local.set({ [LOCAL.CACHE]: cache });
+}
+
+/**
+ * Whether the browser still lets us reach the provider's host. Jira and
+ * Notion hosts are optional permissions, and the user can revoke them from
+ * chrome://extensions at any time.
+ */
+async function hasAccess(provider, creds) {
+  const origins = provider.origins(creds);
+  if (origins.length === 0) return true;
+  try {
+    return await chrome.permissions.contains({ origins });
+  } catch {
+    return false;
+  }
+}
+
+function noPermissionError(provider, creds) {
+  return {
+    kind: ErrorKind.NO_PERMISSION,
+    message: `Chrome isn't letting Tasklane reach ${provider.label}. Grant access to load and move these tasks.`,
+    provider: provider.id,
+    origins: provider.origins(creds),
+  };
+}
+
+function notConnectedError(provider) {
+  return {
+    kind: ErrorKind.SETUP,
+    message: `Connect ${provider.label} first (Settings → Accounts → ${provider.label}).`,
+    provider: provider.id,
+    section: `account-${provider.id}`,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -69,14 +118,17 @@ async function setCache(cache) {
 
 chrome.runtime.onInstalled.addListener(({ reason }) => {
   safely(async () => {
+    const migrated = await migrate();
     await scheduleAlarm();
     await updateBadge();
     if (reason === 'install') await chrome.runtime.openOptionsPage();
+    if (migrated) await refresh({ queue: true });
   });
 });
 
 chrome.runtime.onStartup.addListener(() => {
   safely(async () => {
+    await migrate();
     await scheduleAlarm();
     await updateBadge();
     const cache = await getCache();
@@ -92,13 +144,23 @@ chrome.storage.onChanged.addListener((changes, area) => {
   safely(() => onStorageChanged(changes, area));
 });
 
+// A host permission granted from the popup's "Grant access", or revoked in
+// chrome://extensions: refresh so the banners and tasks follow.
+chrome.permissions.onAdded.addListener((permissions) => {
+  registerNotificationHandlers();
+  if (permissions.origins?.length) safely(() => refresh({ queue: true }));
+});
+chrome.permissions.onRemoved.addListener((permissions) => {
+  if (permissions.origins?.length) safely(() => refresh({ queue: true }));
+});
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   // Only our own pages may talk to the worker. There are no content scripts
   // and no externally_connectable, but check anyway.
   if (sender.id !== chrome.runtime.id || !message || typeof message.type !== 'string') return false;
   handleMessage(message)
     .then(sendResponse)
-    .catch((err) => sendResponse({ ok: false, error: gh.toPlainError(err) }));
+    .catch((err) => sendResponse({ ok: false, error: toPlainError(err) }));
   return true; // keep the channel open for the async response
 });
 
@@ -111,20 +173,40 @@ function registerNotificationHandlers() {
   chrome.notifications.onClicked.addListener((id) => {
     safely(async () => {
       if (!id.startsWith(NOTIFICATION_PREFIX)) return;
-      const url = id.slice(NOTIFICATION_PREFIX.length);
-      if (isGitHubUrl(url)) await chrome.tabs.create({ url });
+      // "tasklane|<provider>|<url>"
+      const rest = id.slice(NOTIFICATION_PREFIX.length);
+      const url = rest.slice(rest.indexOf('|') + 1);
+      if (isTaskUrl(url)) await chrome.tabs.create({ url });
       await chrome.notifications.clear(id);
     });
   });
 }
 registerNotificationHandlers();
-chrome.permissions.onAdded.addListener(registerNotificationHandlers);
 
 /** Runs an async task and swallows errors, so no listener throws uncaught. */
 function safely(task) {
   Promise.resolve()
     .then(task)
     .catch((err) => console.warn('Tasklane:', err?.kind ?? err?.name ?? 'error', err?.message ?? ''));
+}
+
+// ---------------------------------------------------------------------------
+// Migration from v0.1.0 (see migrate.js)
+// ---------------------------------------------------------------------------
+
+async function migrate() {
+  const [local, sync] = await Promise.all([
+    chrome.storage.local.get([LEGACY_TOKEN_KEY, LOCAL.CREDENTIALS, LOCAL.ACCOUNT, LOCAL.CACHE, LOCAL.UI]),
+    chrome.storage.sync.get(SYNC.PROJECTS),
+  ]);
+  const changes = migrateStorage({ local, sync });
+  if (!changes) return false;
+  // Local first: when the new project keys land in sync, the cache and the
+  // credentials they need are already in place.
+  if (Object.keys(changes.local.set).length > 0) await chrome.storage.local.set(changes.local.set);
+  if (changes.local.remove.length > 0) await chrome.storage.local.remove(changes.local.remove);
+  if (Object.keys(changes.sync.set).length > 0) await chrome.storage.sync.set(changes.sync.set);
+  return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -137,14 +219,20 @@ async function handleMessage(message) {
       return getTasks();
     case 'refresh':
       return refresh({ queue: Boolean(message.force) });
+    case 'connect':
+      return connect(message.provider, message.credentials);
+    case 'disconnect':
+      return disconnect(message.provider);
+    case 'validateSource':
+      return validateSource(message.url);
+    case 'listNotionPeople':
+      return listNotionPeople();
+    case 'setNotionUser':
+      return setNotionUser(message.user);
+    case 'getMoveTargets':
+      return getMoveTargets(message);
     case 'moveStatus':
       return moveStatus(message);
-    case 'validateProject':
-      return validateProject(message.url);
-    case 'saveToken':
-      return saveToken(message.token);
-    case 'disconnect':
-      return disconnect();
     case 'clearCache':
       return clearCache();
     default:
@@ -154,59 +242,74 @@ async function handleMessage(message) {
 
 async function getTasks() {
   const [cache, projects] = await Promise.all([getCache(), loadProjects()]);
-  return {
-    tasks: flattenTasks(cache, projects),
-    projects,
-    fetchedAt: cache.fetchedAt,
-    error: cache.authError ?? cache.lastError ?? undefined,
-  };
+  return { tasks: flattenTasks(cache, projects), projects, fetchedAt: cache.fetchedAt, providers: cache.providers };
 }
 
-async function saveToken(rawToken) {
-  const token = String(rawToken ?? '').trim();
-  if (!token) return { error: { kind: 'badInput', message: 'Paste a token first.' } };
-  if (/\s/.test(token) || token.length < 20 || token.length > 255) {
-    return { error: { kind: 'badInput', message: "That doesn't look like a GitHub token. Copy it again from GitHub." } };
-  }
+/**
+ * Validates and stores a provider's credentials. The options page has
+ * already asked for the host permission (it must, from the user's click).
+ */
+async function connect(providerId, input) {
+  const provider = getProvider(providerId);
+  if (!provider) return { error: { kind: 'badInput', message: 'Unknown provider.' } };
 
-  let result;
+  let creds;
+  let account;
   try {
-    result = await gh.fetchViewer(token);
+    creds = provider.normalizeCredentials(input);
+    if (!(await hasAccess(provider, creds))) return { error: noPermissionError(provider, creds) };
+    account = await provider.fetchAccount(creds);
   } catch (err) {
-    return { error: gh.toPlainError(err) };
+    return { error: toPlainError(err) };
   }
-  const scopeProblem = gh.checkScopes(result.scopes);
-  if (scopeProblem?.fatal) return { error: { kind: scopeProblem.kind, message: scopeProblem.message } };
 
-  const previous = await getAccount();
-  const account = {
-    login: result.viewer.login,
-    name: result.viewer.name ?? '',
-    avatarUrl: result.viewer.avatarUrl ?? '',
-    tokenType: result.scopes === null ? 'fine-grained' : 'classic',
-    scopes: result.scopes,
-    warning: scopeProblem?.message ?? null,
-    connectedAt: Date.now(),
-  };
-  await chrome.storage.local.set({ [LOCAL.TOKEN]: token, [LOCAL.ACCOUNT]: account });
+  const [accounts, previousCreds] = await Promise.all([getAccounts(), getCredentials(providerId)]);
+  const previous = accounts[providerId];
+  // Reconnecting the same Notion workspace keeps "which user are you".
+  if (previous?.me && previous.id === account.id) account.me = previous.me;
+  account.connectedAt = Date.now();
+  await saveCredentials(providerId, creds);
+  await chrome.storage.local.set({ [LOCAL.ACCOUNT]: { ...accounts, [providerId]: account } });
 
-  // A different GitHub user means the old cache belongs to someone else.
-  if (previous?.login && previous.login !== account.login) {
-    await chrome.storage.local.remove(LOCAL.CACHE);
-  } else {
-    const cache = await getCache();
-    await setCache({ ...cache, authError: null });
+  // A Jira site that changed leaves the old site's permission behind.
+  const stale = provider.origins(previousCreds ?? {}).filter((o) => !provider.origins(creds).includes(o));
+  if (stale.length > 0) await chrome.permissions.remove({ origins: stale }).catch(() => {});
+
+  // Another user's cached tasks don't belong to this one.
+  const cache = await getCache();
+  if (previous && previous.id !== account.id) {
+    for (const p of await loadProjects()) if (p.provider === providerId) delete cache.projects[p.key];
   }
+  cache.providers[providerId] = { ...(cache.providers[providerId] ?? {}), authError: null, permissionError: null };
+  await setCache(cache);
   await updateBadge();
   safely(() => refresh({ queue: true }));
   return { account };
 }
 
-async function disconnect() {
-  await chrome.storage.local.remove([LOCAL.TOKEN, LOCAL.ACCOUNT, LOCAL.CACHE]);
-  await chrome.storage.session.clear();
+/** Removes one provider: its credentials, account, sources, cache and host permission. */
+async function disconnect(providerId) {
+  const provider = getProvider(providerId);
+  if (!provider) return { error: { kind: 'badInput', message: 'Unknown provider.' } };
+  const creds = await getCredentials(providerId);
+  await saveCredentials(providerId, null);
+
+  const accounts = await getAccounts();
+  delete accounts[providerId];
+  await chrome.storage.local.set({ [LOCAL.ACCOUNT]: accounts });
+
+  const projects = await loadProjects();
+  const removed = projects.filter((p) => p.provider === providerId);
+  const cache = await getCache();
+  for (const p of removed) delete cache.projects[p.key];
+  delete cache.providers[providerId];
+  await setCache(cache);
+  if (removed.length > 0) await chrome.storage.sync.set({ [SYNC.PROJECTS]: projects.filter((p) => p.provider !== providerId) });
+
+  const origins = provider.origins(creds ?? {});
+  if (origins.length > 0) await chrome.permissions.remove({ origins }).catch(() => {});
   await updateBadge();
-  return { ok: true };
+  return { ok: true, removedSources: removed.length };
 }
 
 async function clearCache() {
@@ -216,73 +319,117 @@ async function clearCache() {
   return { ok: true };
 }
 
-async function validateProject(url) {
-  const parsed = gh.parseProjectUrl(url);
-  if (!parsed.ok) return { error: { kind: 'badInput', message: parsed.error } };
-  const token = await getToken();
-  if (!token) return { error: { kind: 'unauthorized', message: 'Connect your GitHub account first (Account section above).' } };
+/**
+ * Checks a pasted link: which provider, is it connected, and can we load
+ * it? Returns the source config to save and the pickers to show.
+ */
+async function validateSource(url) {
+  const providerId = detectProvider(url);
+  if (!providerId) {
+    return {
+      error: {
+        kind: 'badInput',
+        message: 'Paste a GitHub project, a Jira board or project, or a Notion database link.',
+      },
+    };
+  }
+  const provider = getProvider(providerId);
+  let descriptor;
+  try {
+    descriptor = provider.parseSourceUrl(url);
+  } catch (err) {
+    return { error: toPlainError(err) };
+  }
+  const creds = await getCredentials(providerId);
+  if (!creds) return { error: notConnectedError(provider) };
+  if (!(await hasAccess(provider, creds))) return { error: noPermissionError(provider, creds) };
 
   try {
-    const { project } = await gh.fetchProject(token, parsed.value);
-    const { view } = parsed.value;
-    const statusField = gh.resolveStatusField(project);
-    return {
-      project: {
-        key: gh.projectKey(parsed.value),
-        ...parsed.value,
-        id: project.id,
-        title: project.title,
-        url: project.url,
-        closed: project.closed,
-        itemCount: project.itemCount,
-        viewName: view ? project.views.find((v) => v.number === view)?.name ?? null : null,
-      },
-      statusFields: project.singleSelectFields,
-      defaultStatusFieldId: statusField?.id ?? null,
-    };
+    const { meta, settings } = await provider.fetchSource(creds, descriptor);
+    return { source: { ...descriptor, ...settings, nickname: '' }, meta };
   } catch (err) {
-    return { error: gh.toPlainError(err) };
+    return { error: toPlainError(err) };
   }
+}
+
+async function listNotionPeople() {
+  const provider = getProvider('notion');
+  const creds = await getCredentials(provider.id);
+  if (!creds) return { error: notConnectedError(provider) };
+  if (!(await hasAccess(provider, creds))) return { error: noPermissionError(provider, creds) };
+  try {
+    return { people: await provider.fetchPeople(creds) };
+  } catch (err) {
+    return { error: toPlainError(err) };
+  }
+}
+
+async function setNotionUser(user) {
+  const accounts = await getAccounts();
+  if (!accounts.notion) return { error: notConnectedError(getProvider('notion')) };
+  if (!user?.id || typeof user.id !== 'string') return { error: { kind: 'badInput', message: 'Pick a user from the list.' } };
+  accounts.notion = { ...accounts.notion, me: { id: user.id, name: String(user.name ?? '') } };
+  await chrome.storage.local.set({ [LOCAL.ACCOUNT]: accounts });
+  safely(() => refresh({ queue: true }));
+  return { account: accounts.notion };
 }
 
 // ---------------------------------------------------------------------------
 // Moving a task
 // ---------------------------------------------------------------------------
 
+/** Finds the saved source, cached task, provider and credentials for a move. */
+async function taskContext(sourceKey, taskKey) {
+  const [projects, cache] = await Promise.all([loadProjects(), getCache()]);
+  const config = projects.find((p) => p.key === sourceKey);
+  const entry = config && cache.projects?.[config.key];
+  const task = entry?.tasks?.find((t) => t.key === taskKey);
+  const provider = config && getProvider(config.provider);
+  if (!provider || !entry?.meta || !task) {
+    return { error: { kind: 'badInput', message: 'This task changed. Refresh and try again.' } };
+  }
+  const creds = await getCredentials(provider.id);
+  if (!creds) return { error: notConnectedError(provider) };
+  if (!(await hasAccess(provider, creds))) return { error: noPermissionError(provider, creds) };
+  return { provider, creds, config, meta: entry.meta, task };
+}
+
+/** The statuses a task can move to (Jira asks its workflow; others allow all). */
+async function getMoveTargets({ sourceKey, taskKey }) {
+  const ctx = await taskContext(sourceKey, taskKey);
+  if (ctx.error) return { error: ctx.error };
+  try {
+    return { targets: await ctx.provider.getMoveTargets(ctx.creds, ctx.task, { config: ctx.config, meta: ctx.meta }) };
+  } catch (err) {
+    return { error: toPlainError(err) };
+  }
+}
+
 /**
- * Changes an item's status on GitHub.
+ * Changes a task's status at its source.
  *
  * The popup has already moved the row (optimistic update). If this fails it
  * rolls the row back. On success we patch the cached task and remember the
  * move in session storage for a few minutes, so a refresh that started
  * *before* the move can't put the old status back.
  */
-async function moveStatus({ projectId, itemId, fieldId, optionId = null, taskKey }) {
-  const token = await getToken();
-  if (!token) return { ok: false, error: { kind: 'unauthorized', message: 'Connect your GitHub account first.' } };
-
-  // Only accept moves that match a project and status field we know about.
-  const projects = await loadProjects();
-  const config = projects.find((p) => p.id === projectId);
-  const cache = await getCache();
-  const statusField = config && cache.projects?.[config.key]?.meta?.statusField;
-  if (!statusField || statusField.id !== fieldId) {
-    return { ok: false, error: { kind: 'badInput', message: 'This project changed. Refresh and try again.' } };
-  }
-  const option = optionId == null ? null : statusField.options.find((o) => o.id === optionId);
-  if (optionId != null && !option) {
+async function moveStatus({ sourceKey, taskKey, optionId = null }) {
+  const ctx = await taskContext(sourceKey, taskKey);
+  if (ctx.error) return { ok: false, error: ctx.error };
+  const field = ctx.meta.statusField;
+  // Only accept moves to a status we know about.
+  if (optionId != null ? !field?.options.some((o) => o.id === optionId) : !field?.clearable) {
     return { ok: false, error: { kind: 'badInput', message: 'That status no longer exists. Refresh and try again.' } };
   }
 
   try {
-    const { updatedAt } = await gh.setItemStatus(token, { projectId, itemId, fieldId, optionId });
-    const status = option ? { optionId: option.id, name: option.name } : null;
+    const { status, updatedAt } = await ctx.provider.moveTask(ctx.creds, ctx.task, { optionId }, { config: ctx.config, meta: ctx.meta });
     await rememberMove(taskKey, status);
-    await patchCachedTask(config.key, taskKey, { status, updatedAt });
-    return { ok: true, updatedAt };
+    await patchCachedTask(sourceKey, taskKey, { status, updatedAt });
+    return { ok: true, status, updatedAt };
   } catch (err) {
-    const error = gh.toPlainError(err);
-    if (error.kind === gh.ErrorKind.UNAUTHORIZED) await markAuthError(error);
+    const error = toPlainError(err);
+    if (error.kind === ErrorKind.UNAUTHORIZED) await patchProviderState(ctx.provider.id, { authError: error });
     return { ok: false, error };
   }
 }
@@ -297,20 +444,20 @@ async function rememberMove(taskKey, status) {
   await chrome.storage.session.set({ [SESSION.RECENT_MOVES]: moves });
 }
 
-async function patchCachedTask(projectKey, taskKey, patch) {
+async function patchCachedTask(sourceKey, taskKey, patch) {
   const cache = await getCache();
-  const entry = cache.projects?.[projectKey];
-  const task = entry?.tasks?.find((t) => t.key === taskKey);
+  const task = cache.projects?.[sourceKey]?.tasks?.find((t) => t.key === taskKey);
   if (!task) return;
   Object.assign(task, patch);
   await setCache(cache);
   await updateBadge(cache);
 }
 
-async function markAuthError(error) {
+async function patchProviderState(providerId, patch) {
   const cache = await getCache();
-  await setCache({ ...cache, authError: error });
-  await updateBadge();
+  cache.providers[providerId] = { ...(cache.providers[providerId] ?? {}), ...patch };
+  await setCache(cache);
+  await updateBadge(cache);
 }
 
 // ---------------------------------------------------------------------------
@@ -321,9 +468,9 @@ let inflight = null;
 let rerunQueued = false;
 
 /**
- * Refreshes every project. Concurrent calls share one run: if a refresh is
+ * Refreshes every source. Concurrent calls share one run: if a refresh is
  * already going, the caller gets the same promise. With `queue: true` (used
- * after the token or the project list changes) one more run follows, so the
+ * after credentials or the source list change) one more run follows, so the
  * change isn't lost.
  */
 async function refresh({ queue = false } = {}) {
@@ -348,152 +495,211 @@ async function runRefresh() {
   try {
     return await doRefresh(startedAt);
   } catch (err) {
-    return { ok: false, error: gh.toPlainError(err) };
+    return { ok: false, error: toPlainError(err) };
   } finally {
     await setSyncState({ refreshing: false, startedAt });
   }
 }
 
+/**
+ * Providers refresh in parallel, each with its own concurrency limit. A
+ * failure in one provider or source never blocks the others: it keeps its
+ * last good tasks and records the error next to them.
+ */
 async function doRefresh(startedAt) {
-  const token = await getToken();
-  if (!token) {
-    await updateBadge();
-    return { ok: false, error: { kind: 'unauthorized', message: 'Connect your GitHub account first.' } };
+  const [projects, prev, accounts, prefs] = await Promise.all([loadProjects(), getCache(), getAccounts(), loadPrefs()]);
+  const connected = [];
+  for (const id of PROVIDER_IDS) {
+    const creds = await getCredentials(id);
+    if (creds) connected.push({ provider: getProvider(id), creds });
   }
-  const [projects, prev] = await Promise.all([loadProjects(), getCache()]);
+  if (connected.length === 0) {
+    await updateBadge();
+    return { ok: false, error: { kind: ErrorKind.SETUP, message: 'Connect GitHub, Jira or Notion first.' } };
+  }
 
-  let account = await getAccount();
-  if (!account?.login) {
+  const results = await Promise.all(
+    connected.map(({ provider, creds }) =>
+      refreshProvider({
+        provider,
+        creds,
+        account: accounts[provider.id],
+        sources: projects.filter((p) => p.provider === provider.id),
+        prev,
+        prefs,
+      }),
+    ),
+  );
+
+  const next = { fetchedAt: prev.fetchedAt, projects: {}, providers: {} };
+  const patches = [];
+  const freshAccounts = {};
+  for (const [i, result] of results.entries()) {
+    const id = connected[i].provider.id;
+    next.providers[id] = result.state;
+    Object.assign(next.projects, result.entries);
+    patches.push(...result.patches);
+    if (result.account) freshAccounts[id] = result.account;
+    if (result.loaded) next.fetchedAt = Date.now();
+  }
+  // Sources synced from another device whose provider isn't connected here.
+  for (const p of projects) {
+    if (next.projects[p.key]) continue;
+    const provider = getProvider(p.provider);
+    if (provider) next.projects[p.key] = { tasks: [], error: notConnectedError(provider) };
+  }
+
+  await applyRecentMoves(next, startedAt);
+  await setCache(next);
+  if (Object.keys(freshAccounts).length > 0) {
+    // Re-read: the user may have changed an account while this refresh ran.
+    await chrome.storage.local.set({ [LOCAL.ACCOUNT]: { ...(await getAccounts()), ...freshAccounts } });
+  }
+  await savePatches(patches);
+  await updateBadge(next);
+  await scheduleAlarm(next);
+  safely(() => notifyNewTasks(prev, next, projects));
+
+  const failed = connected.map(({ provider }) => next.providers[provider.id]).filter((s) => !s.fetchedAt || s.fetchedAt < startedAt);
+  const error = failed.length === connected.length ? failed.map((s) => s.authError ?? s.permissionError ?? s.lastError).find(Boolean) : null;
+  return { ok: !error, fetchedAt: next.fetchedAt, error: error ?? undefined };
+}
+
+/**
+ * Refreshes one provider's sources.
+ * @returns {{ state: object, entries: object, patches: object[], account: object|null, loaded: boolean }}
+ */
+async function refreshProvider({ provider, creds, account, sources, prev, prefs }) {
+  const before = prev.providers?.[provider.id] ?? {};
+  const state = {
+    fetchedAt: before.fetchedAt ?? null,
+    login: account?.login ?? before.login ?? null,
+    rateLimit: before.rateLimit ?? null,
+    authError: null,
+    permissionError: null,
+    offline: false,
+    lastError: null,
+    backoffUntil: null,
+  };
+  const entries = {};
+  const keepAll = () => {
+    for (const config of sources) entries[config.key] = prev.projects?.[config.key] ?? { tasks: [] };
+  };
+  const done = (extra = {}) => ({ state, entries, patches: [], account: null, loaded: false, ...extra });
+
+  // Still inside a back-off after a 429: keep the saved tasks, don't call.
+  if (before.backoffUntil && Date.parse(before.backoffUntil) > Date.now()) {
+    keepAll();
+    Object.assign(state, { backoffUntil: before.backoffUntil, lastError: before.lastError });
+    return done();
+  }
+  if (!(await hasAccess(provider, creds))) {
+    keepAll();
+    state.permissionError = noPermissionError(provider, creds);
+    return done();
+  }
+
+  let freshAccount = null;
+  if (!account?.id) {
     try {
-      const { viewer } = await gh.fetchViewer(token);
-      account = { ...(account ?? {}), ...viewer };
-      await chrome.storage.local.set({ [LOCAL.ACCOUNT]: account });
+      freshAccount = { ...(account ?? {}), ...(await provider.fetchAccount(creds)) };
+      account = freshAccount;
+      state.login = account.login;
     } catch (err) {
-      return finishWithError(prev, gh.toPlainError(err));
+      keepAll();
+      failProvider(state, toPlainError(err), provider, before);
+      return done();
     }
   }
 
-  const entries = {};
   const patches = [];
   const rateLimits = [];
-  let authError = null;
+  let stopError = null;
   let networkFailures = 0;
 
-  await mapLimit(projects, PROJECT_CONCURRENCY, async (config) => {
-    if (authError) return;
+  await mapLimit(sources, provider.CONCURRENCY, async (config) => {
+    if (stopError) {
+      entries[config.key] = prev.projects?.[config.key] ?? { tasks: [] };
+      return;
+    }
     try {
-      const result = await loadProjectTasks(token, config, account.login);
+      const result = await loadSource(provider, creds, config, account, prefs);
       entries[config.key] = result.entry;
       if (result.patch) patches.push({ key: config.key, ...result.patch });
       rateLimits.push(...result.rateLimits);
     } catch (err) {
-      const error = gh.toPlainError(err);
-      if (error.kind === gh.ErrorKind.UNAUTHORIZED) authError = error;
-      if (error.kind === gh.ErrorKind.NETWORK) networkFailures++;
+      const error = toPlainError(err);
+      // An expired token or a 429 affects every source of this provider.
+      if (error.kind === ErrorKind.UNAUTHORIZED || error.kind === ErrorKind.RATE_LIMITED) stopError ??= error;
+      if (error.kind === ErrorKind.NETWORK) networkFailures++;
       // Keep the last good tasks so the popup still has something to show.
       entries[config.key] = { ...(prev.projects?.[config.key] ?? { tasks: [] }), error };
     }
   });
 
-  if (authError) return finishWithError(prev, authError);
+  if (stopError) {
+    // One provider-wide banner says it; the sources keep their saved tasks.
+    keepAll();
+    failProvider(state, stopError, provider, before);
+    return done({ account: freshAccount });
+  }
 
-  const offline = projects.length > 0 && networkFailures === projects.length;
-  const rateLimit = pickRateLimit(rateLimits) ?? prev.rateLimit ?? null;
-  const next = {
-    fetchedAt: offline ? prev.fetchedAt : Date.now(),
-    login: account.login,
-    projects: entries,
-    rateLimit: rateLimit ? { ...rateLimit, low: rateLimit.remaining < gh.RATE_LIMIT_LOW } : null,
-    authError: null,
+  const offline = sources.length > 0 && networkFailures === sources.length;
+  const rateLimit = rateLimits.reduce((low, r) => (!low || r.remaining < low.remaining ? r : low), null) ?? before.rateLimit;
+  Object.assign(state, {
+    fetchedAt: offline ? before.fetchedAt ?? null : Date.now(),
+    rateLimit: rateLimit ? { ...rateLimit, low: rateLimit.remaining < (provider.RATE_LIMIT_LOW ?? 0) } : null,
     offline,
-    lastError: offline ? { kind: gh.ErrorKind.NETWORK, message: 'Offline. Showing saved tasks.' } : null,
-  };
-  await applyRecentMoves(next, startedAt);
-  await setCache(next);
-  await savePatches(patches);
-  await updateBadge(next);
-  await scheduleAlarm(next.rateLimit);
-  if (!offline) safely(() => notifyNewTasks(prev, next, projects));
-  return { ok: !offline, fetchedAt: next.fetchedAt, error: next.lastError ?? undefined };
+    lastError: offline ? { kind: ErrorKind.NETWORK, message: `Offline. Showing saved ${provider.label} tasks.` } : null,
+  });
+  return { state, entries, patches, account: freshAccount, loaded: !offline };
 }
 
-async function finishWithError(prev, error) {
-  const isAuth = error.kind === gh.ErrorKind.UNAUTHORIZED;
-  const isNetwork = error.kind === gh.ErrorKind.NETWORK;
-  await setCache({
-    ...prev,
-    authError: isAuth ? error : prev.authError ?? null,
-    offline: isNetwork,
-    lastError: error,
-  });
-  await updateBadge();
-  return { ok: false, error };
+/** Records a provider-wide failure (expired token, offline, 429) in its state. */
+function failProvider(state, error, provider, before) {
+  if (error.kind === ErrorKind.UNAUTHORIZED) state.authError = error;
+  if (error.kind === ErrorKind.NETWORK) {
+    state.offline = true;
+    error = { kind: ErrorKind.NETWORK, message: `Offline. Showing saved ${provider.label} tasks.` };
+  }
+  if (error.kind === ErrorKind.RATE_LIMITED) state.backoffUntil = error.retryAt ?? null;
+  state.lastError = error;
+  state.fetchedAt = before.fetchedAt ?? null;
 }
 
 /**
- * Loads one project: first its field definitions (so a renamed or deleted
- * status field or option is picked up), then all items, keeping the viewer's.
+ * Loads one source: first its definition (so renamed or deleted columns,
+ * fields and options are picked up), then the tasks assigned to the user.
  */
-async function loadProjectTasks(token, config, login) {
-  const rateLimits = [];
-  let meta;
-  if (config.id) {
-    try {
-      ({ project: meta } = await fetchWithRate(rateLimits, gh.fetchProjectById(token, config.id)));
-    } catch (err) {
-      if (err?.kind !== gh.ErrorKind.NOT_FOUND) throw err;
-    }
-  }
-  if (!meta) ({ project: meta } = await fetchWithRate(rateLimits, gh.fetchProject(token, config)));
-
-  const statusField = gh.resolveStatusField(meta, config);
-  const items = await gh.fetchAllItems(token, meta.id, statusField?.name);
-  if (items.rateLimit) rateLimits.push(items.rateLimit);
-
-  const tasks = items.nodes
-    .map((node) => gh.normalizeItem(node, meta, statusField))
-    .filter((task) => task && gh.isAssignedTo(task, login));
-
-  const viewName = config.view ? meta.views.find((v) => v.number === config.view)?.name ?? null : null;
-  const entry = {
-    fetchedAt: Date.now(),
-    meta: {
-      id: meta.id,
-      title: meta.title,
-      url: meta.url,
-      closed: meta.closed,
-      itemCount: meta.itemCount,
-      viewName,
-      singleSelectFields: meta.singleSelectFields,
-      statusField: statusField ? { id: statusField.id, name: statusField.name, options: statusField.options } : null,
+async function loadSource(provider, creds, config, account, prefs) {
+  const { meta, settings, rateLimit } = await provider.fetchSource(creds, config);
+  const merged = { ...config, ...settings };
+  const result = await provider.fetchMyTasks(creds, { config: merged, meta, prefs }, account);
+  return {
+    entry: {
+      fetchedAt: Date.now(),
+      meta: { ...meta, settingsKey: settingsKey(provider, merged) },
+      tasks: result.tasks,
+      hiddenCount: result.hiddenCount,
+      truncated: result.truncated,
+      error: null,
     },
-    tasks,
-    hiddenCount: items.hiddenCount,
-    truncated: items.truncated,
-    error: null,
+    patch: configPatch(config, settings),
+    rateLimits: [rateLimit, result.rateLimit].filter(Boolean),
   };
+}
 
-  // Keep the saved config in sync with GitHub (renames, re-resolved field).
+function settingsKey(provider, config) {
+  return JSON.stringify(provider.sourceSettings(config));
+}
+
+/** Keeps the saved source in sync with the provider (renames, resolved defaults). */
+function configPatch(config, settings) {
   const patch = {};
-  if (config.id !== meta.id) patch.id = meta.id;
-  if (config.title !== meta.title) patch.title = meta.title;
-  if (config.url !== meta.url) patch.url = meta.url;
-  if (config.viewName !== viewName && config.view) patch.viewName = viewName;
-  if ((config.statusFieldId ?? null) !== (statusField?.id ?? null)) patch.statusFieldId = statusField?.id ?? null;
-  if ((config.statusFieldName ?? null) !== (statusField?.name ?? null)) patch.statusFieldName = statusField?.name ?? null;
-
-  return { entry, patch: Object.keys(patch).length ? patch : null, rateLimits };
-}
-
-async function fetchWithRate(list, promise) {
-  const result = await promise;
-  if (result.rateLimit) list.push(result.rateLimit);
-  return result;
-}
-
-function pickRateLimit(list) {
-  if (list.length === 0) return null;
-  return list.reduce((low, r) => (r.remaining < low.remaining ? r : low));
+  for (const [key, value] of Object.entries(settings)) {
+    if ((config[key] ?? null) !== (value ?? null)) patch[key] = value;
+  }
+  return Object.keys(patch).length > 0 ? patch : null;
 }
 
 async function savePatches(patches) {
@@ -542,16 +748,19 @@ async function setSyncState(state) {
 // ---------------------------------------------------------------------------
 
 /** Uses chrome.alarms (not setInterval): MV3 workers are stopped when idle. */
-async function scheduleAlarm(rateLimit) {
+async function scheduleAlarm(cacheArg) {
   const prefs = await loadPrefs();
   let minutes = Number(prefs.refreshMinutes) || 0;
   if (minutes <= 0) {
     await chrome.alarms.clear(ALARM_NAME);
     return;
   }
-  if (rateLimit === undefined) rateLimit = (await getCache()).rateLimit;
-  // Low on API points: refresh less often until the limit resets.
-  if (rateLimit?.low) minutes = Math.max(minutes * 4, SLOW_REFRESH_MINUTES);
+  const cache = cacheArg ?? (await getCache());
+  // A provider low on API points or backing off after a 429: refresh less often.
+  const slow = Object.values(cache.providers ?? {}).some(
+    (s) => s?.rateLimit?.low || (s?.backoffUntil && Date.parse(s.backoffUntil) > Date.now()),
+  );
+  if (slow) minutes = Math.max(minutes * 4, SLOW_REFRESH_MINUTES);
   const existing = await chrome.alarms.get(ALARM_NAME);
   if (existing?.periodInMinutes === minutes) return;
   await chrome.alarms.create(ALARM_NAME, { delayInMinutes: minutes, periodInMinutes: minutes });
@@ -559,23 +768,24 @@ async function scheduleAlarm(rateLimit) {
 
 async function updateBadge(cacheArg) {
   try {
-    const [cache, prefs, projects, account] = await Promise.all([
-      cacheArg ?? getCache(),
-      loadPrefs(),
-      loadProjects(),
-      getAccount(),
-    ]);
-    if (!account) {
-      await setBadge('', BADGE_COLOR, 'Tasklane: connect your GitHub account');
+    const [cache, prefs, projects, accounts] = await Promise.all([cacheArg ?? getCache(), loadPrefs(), loadProjects(), getAccounts()]);
+    const connected = Object.keys(accounts);
+    if (connected.length === 0) {
+      await setBadge('', BADGE_COLOR, 'Tasklane: connect GitHub, Jira or Notion');
       return;
     }
-    if (cache.authError) {
-      await setBadge('!', BADGE_ERROR_COLOR, `Tasklane: ${cache.authError.message}`);
-      return;
-    }
+    const problems = connected
+      .map((id) => cache.providers?.[id]?.authError ?? cache.providers?.[id]?.permissionError)
+      .filter(Boolean)
+      .map((e) => e.message);
     const tasks = flattenTasks(cache, projects);
     const text = badgeText(tasks, prefs);
-    const open = tasks.filter((t) => !isClosedTask(t) && !isDoneStatus(t.status?.name)).length;
+    if (problems.length > 0) {
+      // Other providers keep their count; the red color says something needs attention.
+      await setBadge(problems.length === connected.length ? '!' : text || '!', BADGE_ERROR_COLOR, `Tasklane: ${problems.join(' ')}`);
+      return;
+    }
+    const open = tasks.filter((t) => !isClosedTask(t) && !isTaskDone(t)).length;
     await setBadge(text, BADGE_COLOR, `Tasklane: ${open} open task${open === 1 ? '' : 's'} assigned to you`);
   } catch {
     // The badge is cosmetic; never fail a refresh because of it.
@@ -591,24 +801,23 @@ async function setBadge(text, color, title) {
 
 /**
  * Compares the new task list with the previous one and notifies about tasks
- * that were not assigned to the user before. Projects without a previous
- * successful load (just added) are skipped, so adding a project doesn't
+ * that were not assigned to the user before. Sources without a previous
+ * successful load (just added) are skipped, so adding a source doesn't
  * produce a burst of notifications.
  */
 async function notifyNewTasks(prev, next, projects) {
   const prefs = await loadPrefs();
   if (!prefs.notifyNew || !chrome.notifications) return;
   if (!(await chrome.permissions.contains({ permissions: ['notifications'] }))) return;
-  if (!prev.login || prev.login !== next.login) return;
 
   const fresh = [];
   for (const config of projects) {
     const before = prev.projects?.[config.key];
     const after = next.projects?.[config.key];
-    if (!before?.meta || before.error || !after?.tasks || after.error) continue;
+    if (!before?.meta || before.error || !after?.tasks || after.error || after === before) continue;
     const known = new Set(before.tasks.map((t) => t.key));
     for (const task of after.tasks) {
-      if (!known.has(task.key) && !isClosedTask(task) && !isDoneStatus(task.status?.name)) {
+      if (!known.has(task.key) && !isClosedTask(task) && !isTaskDone(task)) {
         fresh.push({ task, project: projectLabel(config) });
       }
     }
@@ -616,9 +825,9 @@ async function notifyNewTasks(prev, next, projects) {
   if (fresh.length === 0) return;
 
   const iconUrl = chrome.runtime.getURL('icons/icon128.png');
+  const notificationId = (task) => `${NOTIFICATION_PREFIX}${task.provider}|${task.url}`;
   if (fresh.length > MAX_NOTIFICATIONS) {
-    const first = fresh[0];
-    await createNotification(`${NOTIFICATION_PREFIX}${first.task.url}`, {
+    await createNotification(notificationId(fresh[0].task), {
       type: 'basic',
       iconUrl,
       title: `${fresh.length} new tasks assigned to you`,
@@ -628,8 +837,8 @@ async function notifyNewTasks(prev, next, projects) {
     return;
   }
   for (const { task, project } of fresh) {
-    const ref = task.repo && task.number != null ? `${task.repo}#${task.number}` : 'Draft';
-    await createNotification(`${NOTIFICATION_PREFIX}${task.url}`, {
+    const ref = task.repo && task.displayId ? `${task.repo}${task.displayId}` : task.displayId ?? getProvider(task.provider)?.label ?? 'Task';
+    await createNotification(notificationId(task), {
       type: 'basic',
       iconUrl,
       title: 'New task assigned to you',
@@ -653,6 +862,7 @@ async function createNotification(id, options) {
 
 async function onStorageChanged(changes, area) {
   if (area !== 'sync') return;
+  const hasCredentials = async () => (await Promise.all(PROVIDER_IDS.map(getCredentials))).some(Boolean);
 
   if (changes[SYNC.PREFS]) {
     const before = changes[SYNC.PREFS].oldValue ?? {};
@@ -662,19 +872,27 @@ async function onStorageChanged(changes, area) {
       await scheduleAlarm();
     }
     await updateBadge();
+    // Some providers filter on the server with a pref (Jira leaves resolved
+    // issues out when "Hide Done" is on), so their data depends on it.
+    const projects = await loadProjects();
+    const needsData = projects.some((p) => (getProvider(p.provider)?.USES_PREFS ?? []).some((k) => before[k] !== after[k]));
+    if (needsData && (await hasCredentials())) await refresh({ queue: true });
   }
 
   if (changes[SYNC.PROJECTS]) {
     await updateBadge();
-    // Refresh only when the change needs new data: a project was added, or
-    // the user picked another status field. Nicknames and order don't.
+    // Refresh only when the change needs new data: a source was added, or
+    // a setting that changes what loads (status field, property, board
+    // mode). Nicknames and order don't.
     const projects = changes[SYNC.PROJECTS].newValue ?? [];
     const cache = await getCache();
     const needsData = projects.some((p) => {
+      const provider = getProvider(p.provider);
       const entry = cache.projects?.[p.key];
+      if (!provider) return false;
       if (!entry?.meta) return true;
-      return Boolean(p.statusFieldId) && p.statusFieldId !== entry.meta.statusField?.id;
+      return entry.meta.settingsKey !== settingsKey(provider, p);
     });
-    if (needsData && (await getToken())) await refresh({ queue: true });
+    if (needsData && (await hasCredentials())) await refresh({ queue: true });
   }
 }

@@ -1,13 +1,14 @@
 {
   "manifest_version": 3,
-  "name": "Tasklane for GitHub Projects",
+  "name": "Tasklane: GitHub, Jira & Notion tasks",
   "short_name": "Tasklane",
-  "version": "0.1.0",
-  "description": "See the GitHub Projects tasks assigned to you, grouped by status, and move them to another column in one click.",
+  "version": "0.2.0",
+  "description": "Your GitHub Projects, Jira and Notion tasks in one list, grouped by status. Move a task to another column in one click.",
   "minimum_chrome_version": "116",
   "permissions": ["storage", "alarms"],
   "optional_permissions": ["notifications"],
   "host_permissions": ["https://api.github.com/*"],
+  "optional_host_permissions": ["https://*.atlassian.net/*", "https://api.notion.com/*"],
   "background": {
     "service_worker": "background.js",
     "type": "module"
@@ -32,6 +33,6 @@
     "128": "icons/icon128.png"
   },
   "content_security_policy": {
-    "extension_pages": "default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; style-src 'self'; img-src 'self' data: https://avatars.githubusercontent.com; connect-src https://api.github.com"
+    "extension_pages": "default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; style-src 'self'; img-src 'self' data: https://avatars.githubusercontent.com; connect-src https://api.github.com https://*.atlassian.net https://api.notion.com"
   }
 }

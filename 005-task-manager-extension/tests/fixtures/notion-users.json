@@ -1,0 +1,10 @@
+{
+  "object": "list",
+  "results": [
+    { "object": "user", "id": "user-bob", "type": "person", "name": "Bob", "person": { "email": "bob@example.com" } },
+    { "object": "user", "id": "bot-1", "type": "bot", "name": "Tasklane", "bot": {} },
+    { "object": "user", "id": "user-ada", "type": "person", "name": "Ada Lovelace", "person": { "email": "ada@example.com" } }
+  ],
+  "next_cursor": null,
+  "has_more": false
+}

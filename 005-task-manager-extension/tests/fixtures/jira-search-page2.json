@@ -1,0 +1,18 @@
+{
+  "issues": [
+    {
+      "id": "20002", "key": "WEB-124",
+      "fields": {
+        "summary": "Update footer links",
+        "status": { "id": "10000", "name": "To Do" },
+        "priority": null,
+        "duedate": null,
+        "labels": [],
+        "assignee": { "accountId": "5b10ac8d82e05b22cc7d4ef5", "displayName": "Ada Lovelace" },
+        "updated": "2026-11-28T15:00:00.000+0000",
+        "issuetype": { "name": "Task" }
+      }
+    }
+  ],
+  "isLast": true
+}
