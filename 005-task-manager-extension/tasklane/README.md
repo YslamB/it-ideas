@@ -80,7 +80,7 @@ If the link includes a view (`/views/3`), its name is shown next to the project.
 | Search | Type in the box. It matches title, `owner/repo`, `#number` and labels. Every word must match. |
 | Sort within a status | Recently updated (default), priority, or due date |
 | Collapse a status group | Click its header. Tasklane remembers it. |
-| Show / hide the Done group | Footer link, or the setting |
+| Show open / Done / closed / all tasks | "Show" filter in the toolbar, footer link, or the settings |
 
 **Keyboard:** `/` search · `↑` `↓` move between tasks · `Enter` open · `[` `]` move status back / forward · `r` refresh · `Esc` clear search / close menu.
 

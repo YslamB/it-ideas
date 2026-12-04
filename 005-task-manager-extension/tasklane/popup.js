@@ -63,6 +63,7 @@ const els = {
   toolbar: document.getElementById('toolbar'),
   search: document.getElementById('search'),
   sort: document.getElementById('sort'),
+  show: document.getElementById('show'),
   tabs: document.getElementById('tabs'),
   list: document.getElementById('list'),
   footer: document.getElementById('footer'),
@@ -164,6 +165,27 @@ function allTasks() {
   });
 }
 
+// The "Show" filter is a view over two prefs: hideDone and showClosed.
+const SHOW_FILTERS = {
+  open: { hideDone: true, showClosed: false },
+  done: { hideDone: false, showClosed: false },
+  closed: { hideDone: true, showClosed: true },
+  all: { hideDone: false, showClosed: true },
+};
+
+function showFilter() {
+  const { hideDone, showClosed } = state.prefs;
+  return Object.keys(SHOW_FILTERS).find(
+    (k) => SHOW_FILTERS[k].hideDone === hideDone && SHOW_FILTERS[k].showClosed === showClosed,
+  );
+}
+
+/** True if the "Show" filter keeps the task (ignores tab and search). */
+function isShown(task) {
+  if (!state.prefs.showClosed && isClosedTask(task)) return false;
+  return !(state.prefs.hideDone && isDoneStatus(task.status?.name));
+}
+
 function findTask(key) {
   return allTasks().find((t) => t.key === key) ?? null;
 }
@@ -172,7 +194,8 @@ function findTask(key) {
 function buildView() {
   const projects = selectedProjects();
   const keys = new Set(projects.map((p) => p.key));
-  const inTab = allTasks().filter((t) => keys.has(t.projectKey) && (state.prefs.showClosed || !isClosedTask(t)));
+  const tabTasks = allTasks().filter((t) => keys.has(t.projectKey));
+  const inTab = tabTasks.filter((t) => state.prefs.showClosed || !isClosedTask(t));
   const matching = inTab.filter((t) => matchesQuery(t, state.query));
   const statusLists = projects.map((p) => metaFor(p.key)?.statusField?.options ?? []);
   const groups = groupTasks(matching, statusLists, state.prefs.sortBy);
@@ -185,6 +208,7 @@ function buildView() {
     total: inTab.length,
     shown: visible.reduce((n, g) => n + g.tasks.length, 0),
     hiddenDone: hideDone ? doneGroups.reduce((n, g) => n + g.tasks.length, 0) : 0,
+    hiddenClosed: tabTasks.length - inTab.length,
     hasDone: doneGroups.length > 0,
   };
 }
@@ -232,6 +256,7 @@ function renderHeader() {
   els.refresh.setAttribute('aria-busy', String(refreshing));
   els.refresh.disabled = !account;
   els.sort.value = state.prefs.sortBy;
+  els.show.value = showFilter();
   els.toolbar.hidden = !account || state.projects.length === 0;
   renderSubtitle();
 }
@@ -311,7 +336,7 @@ function renderTabs() {
 
   const counts = new Map();
   for (const t of allTasks()) {
-    if (state.prefs.showClosed || !isClosedTask(t)) counts.set(t.projectKey, (counts.get(t.projectKey) ?? 0) + 1);
+    if (isShown(t)) counts.set(t.projectKey, (counts.get(t.projectKey) ?? 0) + 1);
   }
   const tabs = [{ key: 'all', label: 'All projects', count: [...counts.values()].reduce((a, b) => a + b, 0) }];
   for (const p of state.projects) {
@@ -392,7 +417,15 @@ function renderList() {
         },
       });
     } else if (view.hiddenDone > 0) {
-      renderEmpty('🎉', 'All done', `${view.hiddenDone} finished task${view.hiddenDone === 1 ? ' is' : 's are'} in the hidden Done group.`);
+      renderEmpty('🎉', 'All done', `${view.hiddenDone} finished task${view.hiddenDone === 1 ? ' is' : 's are'} in the hidden Done group.`, {
+        label: 'Show all tasks',
+        onClick: () => updatePrefs(SHOW_FILTERS.all),
+      });
+    } else if (view.hiddenClosed > 0) {
+      renderEmpty('🎉', 'No open tasks', `${view.hiddenClosed} closed task${view.hiddenClosed === 1 ? ' is' : 's are'} hidden.`, {
+        label: 'Show all tasks',
+        onClick: () => updatePrefs(SHOW_FILTERS.all),
+      });
     } else {
       renderEmpty('🎉', 'Nothing assigned to you', 'When someone assigns you an issue or pull request in these projects, it shows up here.');
     }
@@ -923,6 +956,10 @@ function bindEvents() {
     renderList();
   });
   els.sort.addEventListener('change', () => updatePrefs({ sortBy: els.sort.value }));
+  els.show.addEventListener('change', () => {
+    const filter = SHOW_FILTERS[els.show.value];
+    if (filter) updatePrefs(filter);
+  });
 
   els.tabs.addEventListener('click', (e) => {
     const tab = e.target.closest('[data-tab]');

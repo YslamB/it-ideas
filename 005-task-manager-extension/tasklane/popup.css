@@ -356,6 +356,10 @@ kbd {
   max-width: 132px;
 }
 
+.filter {
+  max-width: 112px;
+}
+
 .sort:hover,
 .status-select:hover:not(:disabled) {
   background-color: var(--bg-muted);

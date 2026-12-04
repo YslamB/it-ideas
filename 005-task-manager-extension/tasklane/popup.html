@@ -40,6 +40,12 @@
           <input id="search" type="search" placeholder="Search tasks" title="Search by title, repo, #number or label" aria-label="Search tasks by title, repo, number or label" autocomplete="off" spellcheck="false" />
           <kbd aria-hidden="true">/</kbd>
         </label>
+        <select id="show" class="sort filter" aria-label="Which tasks to show" title="Which tasks to show">
+          <option value="open">Open</option>
+          <option value="done">Open + Done</option>
+          <option value="closed">Open + Closed</option>
+          <option value="all">All tasks</option>
+        </select>
         <select id="sort" class="sort" aria-label="Sort tasks within each status">
           <option value="updated">Recently updated</option>
           <option value="priority">Priority</option>
