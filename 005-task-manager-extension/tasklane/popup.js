@@ -1456,14 +1456,16 @@ const ICONS = {
 /**
  * A provider's icon, parsed from the constant SVG string in its module.
  * Never used with API data, so DOMParser here is safe under the strict CSP.
+ * Parsed as HTML so the <svg> lands in the SVG namespace without an xmlns
+ * attribute (as XML it would be a null-namespace element that never renders).
  * Decorative icons (next to a label that already names the provider) get no
  * screen-reader text.
  */
 const providerIconCache = new Map();
 function providerIcon(provider, className, { decorative = false } = {}) {
   if (!providerIconCache.has(provider.id)) {
-    const doc = new DOMParser().parseFromString(provider.icon, 'image/svg+xml');
-    providerIconCache.set(provider.id, doc.documentElement);
+    const doc = new DOMParser().parseFromString(provider.icon, 'text/html');
+    providerIconCache.set(provider.id, doc.body.firstElementChild);
   }
   const svg = document.importNode(providerIconCache.get(provider.id), true);
   svg.setAttribute('class', `provider-icon ${className ?? ''}`.trim());
