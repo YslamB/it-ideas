@@ -1,51 +1,227 @@
-// OpenSites — content script for Google search result pages.
+// OpenSites — content script for search result pages (Google, Bing, Yandex,
+// Yahoo, DuckDuckGo, Baidu, Brave, Ecosia, Startpage).
 //
 // Finds the result links, draws a status icon next to each one and asks the
 // background worker whether the site opens. It never makes network requests
-// itself, and every entry point is wrapped so nothing can throw into Google's
-// page.
+// itself, and every entry point is wrapped so nothing can throw into the
+// search engine's page.
 
 (() => {
   "use strict";
 
   // -------------------------------------------------------------------------
-  // Constants
+  // Search engines
+  //
+  // Each engine says where its results live and how to read them. Only
+  // stable structure is used (ids, headings, link/heading nesting, a few
+  // long-lived class or test-id names), never text, so any page language
+  // works. Fields:
+  //
+  //   hostRe               hosts the engine serves results from
+  //   isResultsPage        true on a web-results page (not Images, Maps…)
+  //   roots                containers that hold results
+  //   titleQuery           title element inside a result link   (<a><h3>)
+  //   titleAroundQuery     title element around a result link   (<h2><a>)
+  //   titleLinkQuery       result links that are the title themselves
+  //   domainLineQuery      domain/breadcrumb line inside the result link
+  //   nearDomainLineQuery  domain line elsewhere in the same result
+  //   skipHosts            the engine's own hosts: never results
+  //   unwrap(url)          real URL behind one of the engine's redirect links
+  //   targetFallbacks      other places the result URL can be read from
+  //   isOpaqueRedirect     redirect links that can't be decoded; the result's
+  //                        displayed domain is used instead
+  //
+  // The manifest decides which hosts we get injected into; to add a domain
+  // for an existing engine, extend content_scripts.matches there.
   // -------------------------------------------------------------------------
 
-  // Google's own search hosts: google.com, google.tm, google.com.tr, google.co.uk…
-  // (The manifest decides which of them we get injected into.)
-  const GOOGLE_SEARCH_HOST_RE = /^(?:www\.)?google\.(?:com?\.)?[a-z]{2,3}$/i;
-  const WEB_SEARCH_PATH = "/search";
   // Google picks the vertical with `tbm` (old) or `udm` (new). We run on
   // plain web search, the "Web" filter (udm=14) and News, which all list
   // ordinary websites. Images, Maps, Shopping, Videos, Books… are skipped.
-  const ALLOWED_TBM = new Set(["", "nws"]);
-  const ALLOWED_UDM = new Set(["", "14"]);
-
-  // Where results live. Google's class names are obfuscated and change all
-  // the time, but these ids have been stable for years.
-  const ROOT_SELECTORS = ["#center_col", "#search", "#rso", "#tads", "#bottomads", "#botstuff"];
-  const ANCHOR_QUERY = ROOT_SELECTORS.map((root) => `${root} a[href]`).join(",");
-  const ROOTS_QUERY = ROOT_SELECTORS.join(",");
-  // A result title: organic results use <h3>, ads and some widgets use
-  // role="heading". Neither depends on text, so any page language works.
-  const TITLE_QUERY = "h3, [role='heading']";
-  const TITLE_LINK_QUERY = "a[href] h3, a[href] [role='heading']";
-
-  // Paths on Google hosts that are redirects to the real result URL, and the
-  // query parameters that carry it.
+  const GOOGLE_ALLOWED_TBM = new Set(["", "nws"]);
+  const GOOGLE_ALLOWED_UDM = new Set(["", "14"]);
+  // Paths on Google hosts that are redirects to the real result URL.
   const GOOGLE_REDIRECT_PATHS = new Set(["/url", "/aclk", "/pagead/aclk", "/interstitial"]);
-  const GOOGLE_REDIRECT_PARAMS = ["q", "url", "adurl"];
+  // DuckDuckGo keeps the vertical in `ia` / `iax`.
+  const DDG_NON_WEB = new Set(["images", "videos", "maps", "shopping"]);
 
-  // Links to Google itself (or its caches, CDNs, ad servers) are not results.
-  // YouTube is deliberately *not* here: it's blocked in many places.
-  const SKIP_HOST_PATTERNS = [
-    /(?:^|\.)google\.(?:com?\.)?[a-z]{2,3}$/i,
-    /(?:^|\.)(?:googleusercontent|gstatic|googleapis|googleadservices|googlesyndication|googletagmanager)\.com$/i,
-    /(?:^|\.)doubleclick\.net$/i,
-    /\.translate\.goog$/i,
-    /^(?:g\.co|goo\.gl)$/i,
-  ];
+  const GOOGLE = {
+    name: "Google",
+    // google.com, google.tm, google.com.tr, google.co.uk…
+    hostRe: /^(?:www\.)?google\.(?:com?\.)?[a-z]{2,3}$/i,
+    isResultsPage: (loc, params) =>
+      loc.pathname === "/search" &&
+      GOOGLE_ALLOWED_TBM.has(params.get("tbm") ?? "") &&
+      GOOGLE_ALLOWED_UDM.has(params.get("udm") ?? ""),
+    // Google's class names are obfuscated and change all the time, but these
+    // ids have been stable for years.
+    roots: ["#center_col", "#search", "#rso", "#tads", "#bottomads", "#botstuff"],
+    // Organic results use <h3>, ads and some widgets use role="heading".
+    titleQuery: "h3, [role='heading']",
+    domainLineQuery: "cite",
+    // Google itself, its caches, CDNs and ad servers. YouTube is deliberately
+    // *not* here: it's blocked in many places.
+    skipHosts: [
+      /(?:^|\.)google\.(?:com?\.)?[a-z]{2,3}$/i,
+      /(?:^|\.)(?:googleusercontent|gstatic|googleapis|googleadservices|googlesyndication|googletagmanager)\.com$/i,
+      /(?:^|\.)doubleclick\.net$/i,
+      /\.translate\.goog$/i,
+      /^(?:g\.co|goo\.gl)$/i,
+    ],
+    // Result links are often Google redirects such as
+    //   https://www.google.com/url?q=https://example.com/page&sa=U&ved=…
+    // (or ?url=…, or /aclk?…&adurl=… for ads). Only known redirect paths are
+    // unwrapped, so a search like `q=https://x.com` on /search is never
+    // mistaken for a result.
+    unwrap: (url) => (GOOGLE_REDIRECT_PATHS.has(url.pathname) ? firstHttpParam(url, ["q", "url", "adurl"]) : null),
+    targetFallbacks: [
+      // Ads often link through an empty Google click URL and keep the
+      // landing page in data attributes instead.
+      (anchor) => anchor.getAttribute("data-pcu")?.split(",")[0],
+      (anchor) => {
+        const domain = anchor.closest("[data-dtld]")?.getAttribute("data-dtld");
+        return domain ? `https://${domain}/` : null;
+      },
+    ],
+  };
+
+  const BING = {
+    name: "Bing",
+    hostRe: /^(?:www\.|cn\.)?bing\.com$/i,
+    isResultsPage: (loc) => loc.pathname === "/search",
+    roots: ["#b_results", "#b_context", "#b_topw"],
+    // <li class="b_algo"><h2><a href="…/ck/a?…">Title</a></h2> … <cite>
+    titleAroundQuery: "h2",
+    nearDomainLineQuery: "cite",
+    skipHosts: [/(?:^|\.)bing\.(?:com|net)$/i, /(?:^|\.)bingj\.com$/i],
+    // Results link through /ck/a?…&u=a1<base64url of the real URL>; ads use
+    // /aclick or /aclk with the same `u` parameter.
+    unwrap: (url) => (/^\/(?:ck\/a|aclick|aclk)$/.test(url.pathname) ? decodeBingTarget(url.searchParams.get("u")) : null),
+  };
+
+  const YANDEX = {
+    name: "Yandex",
+    // yandex.ru, yandex.com, yandex.com.tr, yandex.kz, yandex.tm…, ya.ru
+    hostRe: /^(?:(?:www\.)?yandex\.(?:com?\.)?[a-z]{2,3}|ya\.ru)$/i,
+    isResultsPage: (loc) => /^\/search(?:\/(?:touch|pad))?\/?$/.test(loc.pathname),
+    roots: ["#search-result", ".content__left", ".main__content"],
+    titleQuery: "h2",
+    titleAroundQuery: "h2",
+    nearDomainLineQuery: ".Organic-Path, .Path, .organic__path",
+    skipHosts: [
+      /(?:^|\.)yandex\.(?:com?\.)?[a-z]{2,3}$/i,
+      /(?:^|\.)ya\.ru$/i,
+      /(?:^|\.)(?:yandex\.net|yastatic\.net|yandexadexchange\.net)$/i,
+    ],
+    unwrap: (url) => (url.pathname.startsWith("/clck/") ? firstHttpParam(url, ["url", "u"]) : null),
+    // Ads link through yabs.yandex.*/count/… and only show the domain.
+    isOpaqueRedirect: (url) => url.hostname.startsWith("yabs.") || url.pathname.startsWith("/clck/"),
+  };
+
+  const YAHOO = {
+    name: "Yahoo",
+    // search.yahoo.com, uk.search.yahoo.com, fr.search.yahoo.com…
+    hostRe: /^(?:[a-z]{2}\.)?search\.yahoo\.com$/i,
+    // Yahoo appends matrix params to the path: /search;_ylt=…?p=…
+    isResultsPage: (loc) => /^\/search(?:;|\/?$)/.test(loc.pathname),
+    roots: ["#web", "#main"],
+    titleQuery: "h3",
+    titleAroundQuery: "h3",
+    skipHosts: [/(?:^|\.)search\.yahoo\.com$/i, /(?:^|\.)yimg\.com$/i, /(?:^|\.)login\.yahoo\.com$/i],
+    // Results link through r.search.yahoo.com/_ylt=…/RU=<encoded URL>/RK=…
+    unwrap: (url) => {
+      const encoded = url.pathname.match(/\/RU=([^/]+)/)?.[1];
+      return encoded ? safeDecode(encoded) : null;
+    },
+  };
+
+  const DDG_SKIP_HOSTS = [/(?:^|\.)duckduckgo\.com$/i, /(?:^|\.)duck\.com$/i];
+
+  // The no-JS versions link through duckduckgo.com/l/?uddg=<URL>; ads go
+  // through y.js and name the advertiser in `ad_domain`.
+  function unwrapDuckDuckGo(url) {
+    if (url.pathname === "/l/" || url.pathname === "/l") return firstHttpParam(url, ["uddg"]);
+    const adDomain = url.pathname === "/y.js" ? url.searchParams.get("ad_domain") : null;
+    return adDomain ? `https://${adDomain}/` : null;
+  }
+
+  const DUCKDUCKGO = {
+    name: "DuckDuckGo",
+    hostRe: /^(?:html\.)?duckduckgo\.com$/i,
+    isResultsPage: (loc, params) => {
+      if (loc.hostname.startsWith("html.")) return /^\/html\/?$/.test(loc.pathname);
+      const vertical = params.get("iax") || params.get("ia") || "";
+      return loc.pathname === "/" && Boolean(params.get("q")) && !DDG_NON_WEB.has(vertical) && !params.has("iaxm");
+    },
+    roots: ["[data-testid='mainline']", ".react-results--main", "#links"],
+    titleLinkQuery: "a[data-testid='result-title-a']",
+    titleAroundQuery: "h2",
+    nearDomainLineQuery: "[data-testid='result-extras-url-link'], .result__url",
+    skipHosts: DDG_SKIP_HOSTS,
+    unwrap: unwrapDuckDuckGo,
+  };
+
+  const DUCKDUCKGO_LITE = {
+    name: "DuckDuckGo Lite",
+    hostRe: /^lite\.duckduckgo\.com$/i,
+    isResultsPage: (loc) => /^\/lite\/?$/.test(loc.pathname),
+    // Lite is a plain table without ids; result titles are a.result-link.
+    roots: ["table"],
+    titleLinkQuery: "a.result-link",
+    skipHosts: DDG_SKIP_HOSTS,
+    unwrap: unwrapDuckDuckGo,
+  };
+
+  const BAIDU = {
+    name: "Baidu",
+    hostRe: /^(?:www\.)?baidu\.com$/i,
+    isResultsPage: (loc) => loc.pathname === "/s",
+    roots: ["#content_left"],
+    titleAroundQuery: "h3",
+    skipHosts: [/(?:^|\.)baidu\.com$/i, /(?:^|\.)(?:bdstatic|bdimg)\.com$/i],
+    // Title links are opaque /link?url=… redirects, but the result container
+    // carries the real URL in its `mu` attribute.
+    targetFallbacks: [(anchor) => anchor.closest("[mu]")?.getAttribute("mu")],
+  };
+
+  const BRAVE = {
+    name: "Brave Search",
+    hostRe: /^search\.brave\.com$/i,
+    isResultsPage: (loc) => loc.pathname === "/search",
+    roots: ["#results", "#mixed-main", "main"],
+    // <a href="/go/v1/…"><cite>https://example.com › …</cite><div class="title">
+    titleQuery: ".search-snippet-title, .title, h2, h3",
+    domainLineQuery: "cite",
+    skipHosts: [/(?:^|\.)search\.brave\.com$/i],
+    isOpaqueRedirect: (url) => url.pathname.startsWith("/go/"),
+  };
+
+  const ECOSIA = {
+    name: "Ecosia",
+    hostRe: /^(?:www\.)?ecosia\.org$/i,
+    isResultsPage: (loc) => loc.pathname === "/search",
+    roots: ["[data-test-id='mainline']", "main"],
+    titleQuery: "h2, h3",
+    titleAroundQuery: "h2, h3",
+    skipHosts: [/(?:^|\.)ecosia\.org$/i],
+  };
+
+  const STARTPAGE = {
+    name: "Startpage",
+    hostRe: /^(?:[a-z]+\.)?startpage\.com$/i,
+    isResultsPage: (loc, params) =>
+      /^\/(?:sp|do)\/d?search\/?$/.test(loc.pathname) && ["", "web"].includes(params.get("cat") ?? ""),
+    roots: [".w-gl", "#main", "main"],
+    titleQuery: "h2, h3",
+    titleAroundQuery: "h2, h3",
+    skipHosts: [/(?:^|\.)startpage\.com$/i],
+  };
+
+  const ENGINES = [GOOGLE, BING, YANDEX, YAHOO, DUCKDUCKGO, DUCKDUCKGO_LITE, BAIDU, BRAVE, ECOSIA, STARTPAGE];
+
+  // -------------------------------------------------------------------------
+  // Constants
+  // -------------------------------------------------------------------------
 
   const ATTR = "data-opensites"; // set on processed <a>: "badge" | "skip"
   const BADGE_CLASS = "opensites-badge";
@@ -57,6 +233,9 @@
   const STATS_DEBOUNCE_MS = 250;
   const URL_POLL_MS = 1000;
   const RESULT_BLOCK_MAX_DEPTH = 12;
+  // Engines built on React/Svelte may re-render a result and drop our icon.
+  // We put it back, but give up on a link after this many tries.
+  const MAX_REBADGE = 5;
   // The worker may be restarting; retry a few times before giving up.
   const MESSAGE_RETRY_DELAYS_MS = [300, 1000, 3000];
   // Last-resort guard so a spinner can never spin forever, even if the
@@ -98,11 +277,21 @@
   };
 
   // -------------------------------------------------------------------------
-  // Bail out early anywhere that is not a Google search host. The manifest
-  // only injects us into google.*/search*, so this is a second safety net.
+  // Bail out early anywhere that is not a supported search host. The
+  // manifest only injects us into search pages, so this is a second safety
+  // net.
   // -------------------------------------------------------------------------
 
-  if (!GOOGLE_SEARCH_HOST_RE.test(location.hostname)) return;
+  const engine = ENGINES.find((e) => e.hostRe.test(location.hostname));
+  if (!engine) return;
+
+  const ANCHOR_QUERY = engine.roots.map((root) => `${root} a[href]`).join(",");
+  const ROOTS_QUERY = engine.roots.join(",");
+  const TITLE_LINK_QUERY = [
+    ...splitSelectors(engine.titleQuery).map((title) => `a[href] ${title}`),
+    ...splitSelectors(engine.titleAroundQuery).map((title) => `${title} a[href]`),
+    ...splitSelectors(engine.titleLinkQuery),
+  ].join(",");
 
   // -------------------------------------------------------------------------
   // State
@@ -112,6 +301,7 @@
   const originStates = new Map(); // origin → last result from the worker
   const originTargets = new Map(); // origin → { origin, domain, protocol, port }
   const pending = new Map(); // origin → token of the request in flight
+  let processed = new WeakMap(); // <a> → { href, badge, attempts }
   let active = false;
   let contextGone = false;
   let lastHref = location.href;
@@ -134,14 +324,13 @@
   // -------------------------------------------------------------------------
 
   function isWebSearchPage() {
-    if (!GOOGLE_SEARCH_HOST_RE.test(location.hostname)) return false;
-    if (location.pathname !== WEB_SEARCH_PATH) return false;
-    const params = new URLSearchParams(location.search);
-    return ALLOWED_TBM.has(params.get("tbm") ?? "") && ALLOWED_UDM.has(params.get("udm") ?? "");
+    if (!engine.hostRe.test(location.hostname)) return false;
+    return engine.isResultsPage(location, new URLSearchParams(location.search));
   }
 
-  // Google updates results in place (instant search, tabs, history.pushState)
-  // without reloading, so we re-evaluate whenever the URL changes.
+  // Search engines update results in place (instant search, tabs,
+  // history.pushState) without reloading, so we re-evaluate whenever the URL
+  // changes.
   function checkUrlChange() {
     if (location.href === lastHref) return;
     lastHref = location.href;
@@ -192,7 +381,7 @@
     if (!active) return;
     updateTheme();
     for (const anchor of document.querySelectorAll(ANCHOR_QUERY)) {
-      if (anchor.hasAttribute(ATTR)) continue;
+      if (!needsProcessing(anchor)) continue;
       try {
         processAnchor(anchor);
       } catch {
@@ -202,25 +391,80 @@
     scheduleStats();
   }
 
+  // A processed link is looked at again when its href changed (frameworks
+  // reuse nodes for new results) or when its icon was removed by a re-render.
+  function needsProcessing(anchor) {
+    if (!anchor.hasAttribute(ATTR)) return true;
+    const seen = processed.get(anchor);
+    if (!seen) return false;
+    if (seen.href !== anchor.getAttribute("href")) return true;
+    return Boolean(seen.badge && !seen.badge.isConnected && seen.attempts < MAX_REBADGE);
+  }
+
   function processAnchor(anchor) {
     if (anchor.closest(`.${BADGE_CLASS}`)) return;
-    const target = resolveTarget(anchor);
-    const title = anchor.querySelector(TITLE_QUERY);
+    const previous = processed.get(anchor);
+    previous?.badge?.remove();
 
+    const title = titleOf(anchor);
+    const target = resolveTarget(anchor, { isTitle: Boolean(title) });
+    let badge = null;
     if (target && title) {
-      attachBadge(anchor, target, slotForTitleLink(anchor, title));
+      badge = attachBadge(anchor, target, slotForTitleLink(anchor, title));
     } else if (target && isExternalSitelink(anchor, target)) {
-      attachBadge(anchor, target, { parent: anchor, before: null, kind: "inline" });
+      badge = attachBadge(anchor, target, { parent: anchor, before: null, kind: "inline" });
     } else {
       anchor.setAttribute(ATTR, "skip");
     }
+    const attempts = previous ? previous.attempts + 1 : 0;
+    processed.set(anchor, { href: anchor.getAttribute("href"), badge, attempts });
   }
 
-  // Next to the domain line (<cite>) when there is one, else after the title.
+  // The result title for a link: a heading inside it, the heading it sits
+  // in, or the link itself on engines that style a bare <a> as the title.
+  function titleOf(anchor) {
+    if (engine.titleLinkQuery && anchor.matches(engine.titleLinkQuery)) return anchor;
+    const inner = engine.titleQuery ? anchor.querySelector(engine.titleQuery) : null;
+    if (inner) return inner;
+    return engine.titleAroundQuery ? anchor.closest(engine.titleAroundQuery) : null;
+  }
+
+  // Next to the domain line (<cite> and friends) when there is one, else
+  // after the title.
   function slotForTitleLink(anchor, title) {
-    const cite = anchor.querySelector("cite");
-    if (cite) return { parent: cite, before: cite.firstChild, kind: "cite" };
+    const line = domainLineFor(anchor);
+    if (line) return { parent: line, before: line.firstChild, kind: "cite" };
     return { parent: title, before: null, kind: "title" };
+  }
+
+  function domainLineFor(anchor) {
+    const inside = engine.domainLineQuery ? anchor.querySelector(engine.domainLineQuery) : null;
+    return inside ?? findNearDomainLine(anchor);
+  }
+
+  // Some engines put the domain line next to the title link rather than in
+  // it (Bing, DuckDuckGo, Yandex). Walk up to the result that holds this one
+  // title link and look there; stop as soon as an ancestor holds a second
+  // title link, because then the line could belong to another result.
+  function findNearDomainLine(anchor) {
+    if (!engine.nearDomainLineQuery) return null;
+    let el = anchor.parentElement;
+    for (let depth = 0; el && depth < RESULT_BLOCK_MAX_DEPTH; depth += 1) {
+      if (el.matches(ROOTS_QUERY) || titleLinksIn(el).size > 1) return null;
+      const line = el.querySelector(engine.nearDomainLineQuery);
+      if (line) return line;
+      el = el.parentElement;
+    }
+    return null;
+  }
+
+  function titleLinksIn(el) {
+    const links = new Set();
+    for (const node of el.querySelectorAll(TITLE_LINK_QUERY)) {
+      const link = node.closest("a[href]");
+      if (link) links.add(link);
+    }
+    return links;
   }
 
   // Sitelinks without their own title: badge them only when they point to a
@@ -231,8 +475,8 @@
     const block = findResultBlock(anchor);
     if (!block) return false;
     const primaryOrigins = new Set();
-    for (const title of block.querySelectorAll(TITLE_LINK_QUERY)) {
-      const primary = resolveTarget(title.closest("a[href]"));
+    for (const link of titleLinksIn(block)) {
+      const primary = resolveTarget(link, { isTitle: true });
       if (primary) primaryOrigins.add(primary.origin);
     }
     return primaryOrigins.size > 0 && !primaryOrigins.has(target.origin);
@@ -254,47 +498,84 @@
   // Link → real target URL
   // -------------------------------------------------------------------------
 
-  function resolveTarget(anchor) {
+  function resolveTarget(anchor, { isTitle = false } = {}) {
     if (!anchor) return null;
-    const fromHref = unwrapGoogleUrl(anchor.getAttribute("href"));
-    if (fromHref && !isSkippedHost(fromHref.hostname)) return toTarget(fromHref);
+    const href = toUrl(anchor.getAttribute("href"));
+    const direct = unwrapUrl(href);
+    if (direct) return toTarget(direct);
 
-    // Ads often link through an empty Google click URL and keep the landing
-    // page in data attributes instead. Use them if present; harmless if not.
-    const landing = anchor.getAttribute("data-pcu")?.split(",")[0];
-    const fromLanding = unwrapGoogleUrl(landing);
-    if (fromLanding && !isSkippedHost(fromLanding.hostname)) return toTarget(fromLanding);
+    // Engine-specific places that hold the URL when the href doesn't.
+    // Harmless when the attribute is not there.
+    for (const read of engine.targetFallbacks ?? []) {
+      const fallback = unwrapUrl(toUrl(read(anchor)));
+      if (fallback) return toTarget(fallback);
+    }
 
-    const displayDomain = anchor.closest("[data-dtld]")?.getAttribute("data-dtld");
-    const fromDisplay = displayDomain ? toUrl(`https://${displayDomain}/`) : null;
-    if (fromDisplay && !isSkippedHost(fromDisplay.hostname)) return toTarget(fromDisplay);
+    // An opaque redirect on a result title: trust the domain the engine
+    // shows the user. Only for titles, so engine UI links are never badged.
+    if (isTitle && href && engine.isOpaqueRedirect?.(href)) {
+      const shown = displayedUrl(anchor);
+      if (shown) return toTarget(shown);
+    }
     return null;
   }
 
-  // Result links are often Google redirects such as
-  //   https://www.google.com/url?q=https://example.com/page&sa=U&ved=…
-  // (or ?url=…, or /aclk?…&adurl=… for ads). The real destination is in the
-  // query string; the redirect itself would point at Google. We only unwrap
-  // known redirect paths, so a search like `q=https://x.com` on /search is
-  // never mistaken for a result.
-  function unwrapGoogleUrl(href) {
-    let url = href ? toUrl(href) : null;
-    for (let hops = 0; url && hops < 3; hops += 1) {
-      if (!isSkippedHost(url.hostname) || !GOOGLE_REDIRECT_PATHS.has(url.pathname)) break;
-      const inner = GOOGLE_REDIRECT_PARAMS.map((p) => url.searchParams.get(p)).find((v) =>
-        /^https?:\/\//i.test(v ?? ""),
-      );
-      if (!inner) return null;
-      url = toUrl(inner);
+  // The real destination of a link. Links to the engine itself are only
+  // followed when they are one of its known redirects (the real URL is in
+  // the query or path); anything else on the engine's host is not a result.
+  function unwrapUrl(url) {
+    for (let hops = 0; url && hops < 3 && isSkippedHost(url.hostname); hops += 1) {
+      url = toUrl(engine.unwrap?.(url));
     }
     if (!url || (url.protocol !== "https:" && url.protocol !== "http:") || !url.hostname) return null;
-    return url;
+    return isSkippedHost(url.hostname) ? null : url;
+  }
+
+  // "https://en.wikipedia.org › wiki › …" or "example.com/path" → https://host/
+  function displayedUrl(anchor) {
+    const text = domainLineFor(anchor)?.textContent.trim() ?? "";
+    const match = text.match(/^(https?:\/\/)?([^\s/›»>]+)/i);
+    if (!match || !match[2].includes(".")) return null;
+    return unwrapUrl(toUrl(`${match[1] ?? "https://"}${match[2]}/`));
+  }
+
+  function firstHttpParam(url, names) {
+    return names.map((name) => url.searchParams.get(name)).find((v) => /^https?:\/\//i.test(v ?? "")) ?? null;
+  }
+
+  // Bing's `u` parameter: "a1" + base64url(URL). Some ad links carry the
+  // plain or base64 URL without the prefix.
+  function decodeBingTarget(value) {
+    if (!value) return null;
+    if (/^https?:\/\//i.test(value)) return value;
+    try {
+      const base64 = (value.startsWith("a1") ? value.slice(2) : value).replace(/-/g, "+").replace(/_/g, "/");
+      const binary = atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, "="));
+      const text = new TextDecoder().decode(Uint8Array.from(binary, (c) => c.charCodeAt(0)));
+      return /^https?:\/\//i.test(text) ? text : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function safeDecode(value) {
+    try {
+      return decodeURIComponent(value);
+    } catch {
+      return null;
+    }
+  }
+
+  function splitSelectors(query) {
+    return query ? query.split(",").map((s) => s.trim()).filter(Boolean) : [];
   }
 
   function toUrl(value) {
+    if (!value) return null;
     try {
-      // Relative hrefs ("/url?…", "#") resolve against the Google page;
-      // javascript: and other schemes are rejected by the caller.
+      // Relative hrefs ("/url?…", "//duckduckgo.com/l/?…", "#") resolve
+      // against the search page; javascript: and other schemes are rejected
+      // by the caller.
       return new URL(value, location.href);
     } catch {
       return null;
@@ -306,7 +587,7 @@
   }
 
   function isSkippedHost(hostname) {
-    return SKIP_HOST_PATTERNS.some((re) => re.test(hostname));
+    return engine.skipHosts.some((re) => re.test(hostname));
   }
 
   // -------------------------------------------------------------------------
@@ -329,6 +610,7 @@
     const known = originStates.get(target.origin);
     renderBadge(badge, known ?? { status: "checking" });
     if (!known && !pending.has(target.origin)) requestStatus(target);
+    return badge;
   }
 
   function badgesFor(origin) {
@@ -374,11 +656,12 @@
     hideTooltip();
     for (const badge of document.querySelectorAll(`.${BADGE_CLASS}`)) badge.remove();
     for (const anchor of document.querySelectorAll(`[${ATTR}]`)) anchor.removeAttribute(ATTR);
+    processed = new WeakMap();
     document.documentElement.classList.remove(DARK_CLASS);
   }
 
-  // Google has its own dark theme that is independent of the OS setting, so
-  // look at the page's actual background colour.
+  // Search engines have their own dark themes that are independent of the
+  // OS setting, so look at the page's actual background colour.
   function updateTheme() {
     document.documentElement.classList.toggle(DARK_CLASS, isDarkPage());
   }
@@ -602,8 +885,8 @@
   }
 
   // -------------------------------------------------------------------------
-  // Events (delegated and in the capture phase, so we run before Google's
-  // own link handlers and can stop them)
+  // Events (delegated and in the capture phase, so we run before the
+  // engine's own link handlers and can stop them)
   // -------------------------------------------------------------------------
 
   function badgeFromEvent(event) {

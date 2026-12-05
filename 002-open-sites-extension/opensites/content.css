@@ -1,6 +1,6 @@
-/* OpenSites: injected into Google search pages.
+/* OpenSites: injected into search result pages (Google, Bing, Yandex…).
  * Every class is prefixed with "opensites-". Selectors are doubled
- * (.a.a) to beat Google's own rules such as `cite span` or `h3 span`
+ * (.a.a) to beat the engines' own rules such as `cite span` or `h3 span`
  * without needing !important everywhere. */
 
 .opensites-badge.opensites-badge {
@@ -131,7 +131,7 @@
   .opensites-badge.opensites-unknown > svg { animation: none; }
 }
 
-/* Google's dark theme (detected from the page background, see content.js) */
+/* Dark themes (detected from the page background, see content.js) */
 html.opensites-dark .opensites-badge.opensites-badge {
   --opensites-ok: #81c995;
   --opensites-blocked: #f28b82;

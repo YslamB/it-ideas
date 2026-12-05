@@ -11,7 +11,12 @@ const SAVE_DEBOUNCE_MS = 400;
 const FLASH_MS = 1600;
 const NUMBER_FIELDS = ["timeoutSec", "slowSec", "ttlOkMin", "ttlBlockedMin"];
 const BOOLEAN_FIELDS = ["enabled", "showSlow"];
-const GOOGLE_SEARCH_URL_RE = /^https?:\/\/(?:www\.)?google\.(?:com?\.)?[a-z]{2,3}\/search/i;
+// Pages the content script runs on, read from the manifest so the list
+// lives in one place.
+const SEARCH_PAGE_RES = (chrome.runtime.getManifest().content_scripts ?? [])
+  .flatMap((script) => script.matches ?? [])
+  .map(matchPatternToRegExp)
+  .filter(Boolean);
 
 const $ = (id) => document.getElementById(id);
 
@@ -130,7 +135,7 @@ async function onClearCache() {
   button.disabled = true;
   try {
     const { removed } = await sendToWorker({ type: "clearCache" });
-    // Ask the current Google tab to check everything again right away.
+    // Ask the current search tab to check everything again right away.
     const tabId = await activeTabId();
     if (tabId !== null) await chrome.tabs.sendMessage(tabId, { type: "recheckAll" }).catch(() => {});
     flash(removed ? `Cleared ${removed} entr${removed === 1 ? "y" : "ies"}` : "Cache was empty");
@@ -191,11 +196,12 @@ function renderStats(info, tab) {
 
 function describeStats(info, tab) {
   if (!info) {
-    // No content script answered. If this *is* a Google search, the tab was
+    // No content script answered. If this *is* a search page, the tab was
     // probably opened before OpenSites was installed or updated.
-    return GOOGLE_SEARCH_URL_RE.test(tab?.url ?? "")
+    const url = tab?.url ?? "";
+    return SEARCH_PAGE_RES.some((re) => re.test(url))
       ? "Reload this page to start checking results."
-      : "Open a Google search to see which results open.";
+      : "Search on Google, Bing, Yandex, DuckDuckGo… to see which results open.";
   }
   if (!info.enabled) return "OpenSites is turned off.";
   if (!info.webSearch) return "Only web search results are checked (not Images, Maps, Shopping…).";
@@ -205,6 +211,18 @@ function describeStats(info, tab) {
   if (s.checking) parts.push(`${s.checking} checking`);
   if (s.unknown) parts.push(`${s.unknown} unknown`);
   return parts.join(" · ");
+}
+
+// "*://*.search.yahoo.com/search*" → /^https?:\/\/(?:[^/]+\.)?search\.yahoo\.com\/search.*/
+function matchPatternToRegExp(pattern) {
+  const match = /^(\*|https?):\/\/([^/]+)(\/.*)$/.exec(pattern);
+  if (!match) return null;
+  const [, scheme, host, path] = match;
+  const escape = (text) => text.replace(/[.+?^${}()|[\]\\]/g, "\\$&");
+  const schemeRe = scheme === "*" ? "https?" : scheme;
+  const hostRe = host.startsWith("*.") ? `(?:[^/]+\\.)?${escape(host.slice(2))}` : escape(host);
+  const pathRe = path.split("*").map(escape).join(".*");
+  return new RegExp(`^${schemeRe}:\\/\\/${hostRe}${pathRe}`, "i");
 }
 
 // ---------------------------------------------------------------------------

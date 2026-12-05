@@ -1,7 +1,7 @@
 // OpenSites — background service worker.
 //
 // Does every network check and owns the result cache. Content scripts never
-// fetch anything themselves: page CSP and CORS would break it, and Google's
+// fetch anything themselves: page CSP and CORS would break it, and the search
 // page must not be able to see or influence the checks.
 //
 // MV3 service workers can be stopped at any moment (usually after ~30s idle).
