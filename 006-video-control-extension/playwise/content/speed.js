@@ -125,6 +125,10 @@
     const exp = expected.get(el);
     if (exp !== undefined && Math.abs(el.playbackRate - exp) < 0.001) return;
     if (C.siteCall('isLive', false, el)) return;
+    // Players (Instagram, Shaka, …) set the rate to 0 to stall while a seek
+    // into unbuffered video loads, then restore it. That is neither a user
+    // choice nor a reset to fight; adopting it would clamp to 0.1×.
+    if (!(el.playbackRate >= storage.SPEED_MIN && el.playbackRate <= storage.SPEED_MAX)) return;
     const now = performance.now();
     const f = fights.get(el) || { n: 0, since: now, pausedUntil: 0 };
     fights.set(el, f);
@@ -156,6 +160,13 @@
     el.addEventListener('ratechange', onRateChange);
     el.addEventListener('loadstart', markReset);
     el.addEventListener('emptied', markReset);
+    // Rate changes around a seek come from the player's buffering logic, even
+    // though the user just clicked (the seek bar), so never adopt them.
+    el.addEventListener('seeking', markReset);
+    el.addEventListener('seeked', () => {
+      markReset();
+      applyTo(el);
+    });
     el.addEventListener('loadedmetadata', () => {
       markReset();
       applyTo(el);

@@ -32,9 +32,14 @@
       return surface(video);
     },
 
-    /** Feed videos only get a bar when mostly in view. */
+    /**
+     * Feed and Reels videos only get a bar when mostly in view. Reels keeps
+     * the previous/next reels in the DOM (off-screen or hidden behind the
+     * current one), and their bars must not stay on screen.
+     */
     needsFocusForBar(video) {
-      return surface(video) === 'feed';
+      const s = surface(video);
+      return s === 'feed' || s === 'reels';
     },
 
     /** Only play/pause, volume and the seek line, always visible. */

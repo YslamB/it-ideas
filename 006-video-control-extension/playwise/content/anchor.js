@@ -244,6 +244,8 @@
       a.place();
     }
   });
+  // Videos moved by transforms (Reels swipes) fire no scroll event.
+  C.listen('visibility-changed', updateFixed);
   C.listen('media-removed', (video) => A.destroy(video));
   C.listen('hover', (video) => anchors.get(video)?.schedule());
   C.listen('deactivate', A.destroyAll);

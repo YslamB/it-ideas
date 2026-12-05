@@ -122,6 +122,43 @@
     return e;
   }
 
+  /**
+   * False when the video or an ancestor is display:none or visibility:hidden.
+   * Opacity is not checked: sites fade their own videos in and out.
+   */
+  function isRendered(video) {
+    return video.getClientRects().length > 0 && getComputedStyle(video).visibility !== 'hidden';
+  }
+
+  /** Which of two overlapping videos owns the bar: playing, then active, then later in the DOM (drawn on top). */
+  function preferred(a, b) {
+    const pa = C.media.isPlaying(a);
+    if (pa !== C.media.isPlaying(b)) return pa;
+    const active = C.media.active();
+    if (active === a || active === b) return active === a;
+    return !!(b.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING);
+  }
+
+  /**
+   * True when another video with a bar covers most of this one and should own
+   * the bar (Reels stacks the previous/next reel in the same spot). Uses only
+   * geometry: Instagram's own overlays sit above every video, so a hit test
+   * would hide the bar on the current reel too.
+   */
+  function coveredByOther(video) {
+    const r = video.getBoundingClientRect();
+    const area = r.width * r.height;
+    if (!area) return false;
+    for (const other of bars.keys()) {
+      if (other === video || !other.isConnected || C.media.ratio(other) === 0 || !isRendered(other)) continue;
+      const q = other.getBoundingClientRect();
+      const w = Math.min(r.right, q.right) - Math.max(r.left, q.left);
+      const h = Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top);
+      if (w > 0 && h > 0 && w * h >= area * 0.5 && preferred(other, video)) return true;
+    }
+    return false;
+  }
+
   function isFullscreenFor(video) {
     const fs = document.fullscreenElement;
     return !!fs && fs.contains(video);
@@ -379,7 +416,8 @@
       const pct = Math.round((v.muted ? 0 : v.volume) * 100);
       this.vol.value = String(pct);
       this.vol.setAttribute('aria-valuetext', `${pct}%`);
-      const rate = v.playbackRate;
+      // Rate 0 means the player is stalled on a seek; show the wanted speed.
+      const rate = v.playbackRate || C.speed.get();
       this.speedBtn.textContent = `${Number(rate.toFixed(2))}×`;
       for (const item of this.speedItems) item.setAttribute('aria-checked', String(Math.abs(Number(item.dataset.speed) - rate) < 0.001));
       const seekable = this.canSeek();
@@ -464,10 +502,15 @@
       this.root.classList.toggle('sm', width >= 300 && width < 420);
     }
 
-    /** Feed videos only get an active bar while mostly in view. */
+    /**
+     * A bar is only active while its video is rendered. Feed and Reels videos
+     * also need to be mostly in view and not covered (by the next reel).
+     */
     isFocused() {
-      if (!C.siteCall('needsFocusForBar', false, this.video)) return true;
-      return C.media.ratio(this.video) >= FOCUS_RATIO;
+      const v = this.video;
+      if (!v.isConnected || !isRendered(v)) return false;
+      if (!C.siteCall('needsFocusForBar', false, v)) return true;
+      return C.media.ratio(v) >= FOCUS_RATIO && !coveredByOther(v);
     }
 
     poke() {
@@ -627,9 +670,17 @@
   C.listen('media-removed', (v) => bars.get(v)?.destroy());
   C.listen('navigate', () => setTimeout(evaluateAll, 300));
   C.listen('settings-changed', evaluateAll);
-  C.listen('visibility-changed', () => {
+  const updateAllVisibility = () => {
     for (const bar of bars.values()) bar.updateVisibility();
-  });
+  };
+  C.listen('visibility-changed', updateAllVisibility);
+  C.listen('active-changed', updateAllVisibility);
+  // Reels swap which video is on top without always crossing an
+  // IntersectionObserver threshold; look again once scrolling settles.
+  const settleScroll = C.debounce(() => {
+    if (bars.size) updateAllVisibility();
+  }, 150);
+  C.on(window, 'scroll', settleScroll, { capture: true, passive: true });
   C.listen('hover', (v) => bars.get(v)?.poke());
   C.listen('loop-changed', (v) => bars.get(v)?.refreshLoop());
   C.listen('deactivate', destroyAll);
