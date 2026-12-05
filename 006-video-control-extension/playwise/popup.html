@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Playwise</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="top">
+      <img class="logo" id="logo" src="icons/icon32.png" alt="" width="24" height="24" />
+      <div class="site">
+        <div class="brand">Playwise</div>
+        <div class="host" id="host">This page</div>
+      </div>
+      <label class="switch" id="siteSwitch" title="Turn Playwise on or off for this site">
+        <input type="checkbox" id="siteEnabled" role="switch" aria-label="Playwise on this site" checked />
+        <span class="track" aria-hidden="true"></span>
+      </label>
+      <button type="button" id="openOptions" class="icon-btn" aria-label="Settings" title="Settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54A.48.48 0 0 0 13.92 2h-3.84a.48.48 0 0 0-.48.41l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.72 8.47a.48.48 0 0 0 .12.61l2.03 1.58c-.05.31-.07.63-.07.94s.02.63.06.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.25.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.48.48 0 0 0-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg>
+      </button>
+    </header>
+
+    <main>
+      <div id="notice" class="notice" role="status" hidden></div>
+
+      <section id="tabCard" class="card" aria-labelledby="tabCardTitle" hidden>
+        <h1 id="tabCardTitle" class="sr-only">This tab</h1>
+
+        <div id="speedSection" class="section" hidden>
+          <div class="row between">
+            <h2>Speed</h2>
+            <span id="speedRule" class="rule"></span>
+          </div>
+          <div class="speed-main">
+            <button type="button" id="speedDown" class="round" aria-label="Slower">−</button>
+            <output id="speedValue" for="speedSlider" aria-live="polite">1.00×</output>
+            <button type="button" id="speedUp" class="round" aria-label="Faster">+</button>
+          </div>
+          <input type="range" id="speedSlider" min="0.1" max="4" step="0.05" value="1" aria-label="Playback speed" />
+          <div class="chips" id="speedChips" role="group" aria-label="Speed presets"></div>
+          <div class="row wrap gap">
+            <button type="button" id="saveChannel" class="btn small" hidden>Save for this channel</button>
+            <button type="button" id="saveSite" class="btn small">Save for this site</button>
+            <button type="button" id="forgetRule" class="link small" hidden>Forget saved speed</button>
+          </div>
+          <p id="liveNote" class="hint" hidden>Live stream: speed control is off.</p>
+        </div>
+
+        <div id="volumeSection" class="section" hidden>
+          <div class="row between">
+            <h2>Volume</h2>
+            <div class="row gap-sm">
+              <label class="sr-only" for="volumeInput">Volume in percent</label>
+              <input type="number" id="volumeInput" class="num" min="0" max="600" step="1" value="100" />
+              <span class="unit">%</span>
+              <button type="button" id="muteBtn" class="icon-btn" aria-pressed="false" aria-label="Mute this tab" title="Mute this tab">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path id="muteIcon" d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/></svg>
+              </button>
+            </div>
+          </div>
+          <input type="range" id="volumeSlider" min="0" max="600" step="1" value="100" list="volumeMarks" aria-label="Tab volume" />
+          <datalist id="volumeMarks">
+            <option value="100"></option>
+            <option value="200"></option>
+            <option value="400"></option>
+          </datalist>
+          <div class="marks" aria-hidden="true">
+            <span class="m0">0</span><span class="m100">100</span><span class="m200">200</span><span class="m400">400</span><span class="m600">600</span>
+          </div>
+          <div id="volumeHint" class="hint" hidden></div>
+
+          <details id="eq" class="eq">
+            <summary>Equalizer &amp; effects</summary>
+            <div class="row wrap gap">
+              <label class="sr-only" for="eqPreset">Equalizer preset</label>
+              <select id="eqPreset"></select>
+              <button type="button" id="eqSaveOpen" class="btn small">Save preset</button>
+              <button type="button" id="eqReset" class="link small">Flat</button>
+            </div>
+            <form id="eqSaveForm" class="row gap" hidden>
+              <label class="sr-only" for="eqName">Preset name</label>
+              <input type="text" id="eqName" maxlength="40" placeholder="Preset name" required />
+              <button type="submit" class="btn small primary">Save</button>
+              <button type="button" id="eqSaveCancel" class="link small">Cancel</button>
+            </form>
+            <div class="bands" id="bands" role="group" aria-label="Equalizer bands"></div>
+            <div class="row wrap gap toggles">
+              <label class="check"><input type="checkbox" id="mono" /> Mono</label>
+              <label class="check"><input type="checkbox" id="night" /> Night mode</label>
+            </div>
+            <div class="row gap balance">
+              <label for="balance">Balance</label>
+              <input type="range" id="balance" min="-100" max="100" step="1" value="0" />
+              <output id="balanceValue" for="balance">Center</output>
+            </div>
+          </details>
+        </div>
+
+        <div id="actions" class="actions" hidden>
+          <button type="button" id="pipBtn" class="btn">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 7h-8v6h8V7zm2-4H3c-1.1 0-2 .9-2 2v14c0 1.1.9 1.98 2 1.98h18c1.1 0 2-.88 2-1.98V5c0-1.1-.9-2-2-2zm0 16.01H3V4.98h18v14.03z"/></svg>
+            PiP
+          </button>
+          <button type="button" id="snapBtn" class="btn">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.2A3.2 3.2 0 1 0 12 8.8a3.2 3.2 0 0 0 0 6.4zM9 2 7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15a5 5 0 1 1 0-10 5 5 0 0 1 0 10z"/></svg>
+            Snapshot
+          </button>
+          <button type="button" id="loopBtn" class="btn" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/></svg>
+            Loop
+          </button>
+        </div>
+      </section>
+
+      <section id="emptyState" class="empty" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3H3c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h5v2h8v-2h5c1.1 0 1.99-.9 1.99-2L23 5c0-1.1-.9-2-2-2zm0 14H3V5h18v12zM16 11l-7 4V7z"/></svg>
+        <p class="empty-title" id="emptyTitle">No video on this page</p>
+        <p class="muted" id="emptyText">Playwise wakes up when a page has video or audio. If this page has one, try reloading it.</p>
+      </section>
+
+      <section class="card" aria-labelledby="tabsTitle">
+        <h2 id="tabsTitle">Audio tabs</h2>
+        <ul id="audioTabs" class="tabs"></ul>
+        <p id="noAudioTabs" class="muted small-text" hidden>No tabs are playing sound.</p>
+      </section>
+    </main>
+
+    <script src="shared/messages.js"></script>
+    <script src="shared/storage.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>

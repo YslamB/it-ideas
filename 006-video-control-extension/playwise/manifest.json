@@ -1,0 +1,79 @@
+{
+  "manifest_version": 3,
+  "name": "Playwise – Video Speed, Volume Booster & Picture-in-Picture",
+  "short_name": "Playwise",
+  "version": "0.1.0",
+  "description": "Speed control for any video, volume boost to 600% with EQ, one-click PiP, and real player controls for Instagram videos.",
+  "minimum_chrome_version": "116",
+  "permissions": ["storage", "tabCapture", "offscreen", "scripting", "activeTab", "contextMenus", "favicon"],
+  "host_permissions": ["<all_urls>"],
+  "icons": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Playwise",
+    "default_popup": "popup.html",
+    "default_icon": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" }
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "commands": {
+    "_execute_action": {
+      "description": "Open Playwise"
+    },
+    "toggle-pip": {
+      "suggested_key": { "default": "Alt+P" },
+      "description": "Picture-in-Picture for the active video"
+    },
+    "volume-up": {
+      "suggested_key": { "default": "Alt+Shift+Up" },
+      "description": "Tab volume up (25%, boost above 100%)"
+    },
+    "volume-down": {
+      "suggested_key": { "default": "Alt+Shift+Down" },
+      "description": "Tab volume down (25%)"
+    },
+    "toggle-mute": {
+      "suggested_key": { "default": "Alt+Shift+M" },
+      "description": "Mute / unmute this tab"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content/main-world.js"],
+      "world": "MAIN",
+      "run_at": "document_start",
+      "all_frames": false
+    },
+    {
+      "matches": ["<all_urls>"],
+      "js": [
+        "shared/messages.js",
+        "shared/storage.js",
+        "content/core.js",
+        "content/sites/youtube.js",
+        "content/sites/instagram.js",
+        "content/sites/netflix.js",
+        "content/media-finder.js",
+        "content/anchor.js",
+        "content/speed.js",
+        "content/player-bar.js",
+        "content/pip.js",
+        "content/volume.js",
+        "content/snapshot.js",
+        "content/resume.js",
+        "content/main.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true,
+      "match_about_blank": true
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; img-src 'self' data:; style-src 'self'; connect-src 'none'; media-src 'self' blob:"
+  }
+}

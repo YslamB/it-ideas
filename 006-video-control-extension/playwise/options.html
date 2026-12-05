@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Playwise settings</title>
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <header class="top">
+      <img class="logo" id="logo" src="icons/icon48.png" alt="" width="32" height="32" />
+      <div>
+        <h1>Playwise settings</h1>
+        <p class="muted">Changes are saved automatically and synced with your Chrome profile.</p>
+      </div>
+      <div id="saved" class="saved" role="status" aria-live="polite"></div>
+    </header>
+
+    <div class="layout">
+      <nav class="nav" aria-label="Sections">
+        <a href="#speed">Speed</a>
+        <a href="#shortcuts">Shortcuts</a>
+        <a href="#volume">Volume &amp; EQ</a>
+        <a href="#pip">Picture-in-Picture</a>
+        <a href="#bar">Player bar</a>
+        <a href="#sites">Site rules</a>
+        <a href="#data">Data</a>
+        <a href="#about">About</a>
+      </nav>
+
+      <main>
+        <!-- Speed -->
+        <section id="speed" class="card" aria-labelledby="speedTitle">
+          <h2 id="speedTitle">Speed</h2>
+          <div class="grid">
+            <label for="defaultSpeed">Default speed</label>
+            <input type="number" id="defaultSpeed" data-setting="speed.defaultSpeed" min="0.1" max="16" step="0.05" />
+            <label for="step">Step for slower / faster</label>
+            <input type="number" id="step" data-setting="speed.step" min="0.01" max="1" step="0.01" />
+            <label for="preferred">Preferred speed (<kbd>G</kbd>)</label>
+            <input type="number" id="preferred" data-setting="speed.preferred" min="0.1" max="16" step="0.05" />
+            <label for="overlay">Speed overlay on videos</label>
+            <select id="overlay" data-setting="speed.overlay">
+              <option value="auto">Show on change, fade after 2 s</option>
+              <option value="always">Always show</option>
+              <option value="off">Never show</option>
+            </select>
+          </div>
+          <fieldset>
+            <legend>Remember speed</legend>
+            <label class="check"><input type="checkbox" data-setting="speed.rememberChannel" /> Per YouTube channel</label>
+            <label class="check"><input type="checkbox" data-setting="speed.rememberSite" /> Per site</label>
+            <p class="help">Priority: channel, then site, then the default speed. Save a speed from the popup with “Save for this channel / site”.</p>
+          </fieldset>
+          <label class="check"><input type="checkbox" data-setting="speed.adsAtNormal" /> Play YouTube ads at 1×</label>
+          <label class="check"><input type="checkbox" data-setting="badge" /> Show speed or volume on the toolbar icon</label>
+          <label class="check"><input type="checkbox" data-setting="resume" /> Resume videos where I left off (videos over 3 minutes, not on YouTube or Netflix)</label>
+        </section>
+
+        <!-- Shortcuts -->
+        <section id="shortcuts" class="card" aria-labelledby="shortcutsTitle">
+          <h2 id="shortcutsTitle">Shortcuts</h2>
+          <p class="help">These keys work on pages with video, when you are not typing in a text field and no modifier key is held. Click a key to change it.</p>
+          <table class="table" id="keysTable">
+            <thead>
+              <tr>
+                <th scope="col">Action</th>
+                <th scope="col">Key</th>
+                <th scope="col">Value</th>
+                <th scope="col"><span class="sr-only">Remove</span></th>
+              </tr>
+            </thead>
+            <tbody id="keysBody"></tbody>
+          </table>
+          <div id="keyWarnings" class="warnings" role="alert"></div>
+          <div class="row gap">
+            <button type="button" id="addKey" class="btn">Add shortcut</button>
+            <button type="button" id="resetKeys" class="btn subtle">Reset to defaults</button>
+          </div>
+          <h3>Global shortcuts</h3>
+          <p class="help">These work anywhere in Chrome. Change them in Chrome’s shortcut settings.</p>
+          <ul id="commandsList" class="plain"></ul>
+          <button type="button" id="openShortcuts" class="btn subtle">Open chrome://extensions/shortcuts</button>
+          <h3>Player bar keys</h3>
+          <p class="help">On a video with the player bar: <kbd>Space</kbd>/<kbd>K</kbd> play/pause · <kbd>←</kbd>/<kbd>→</kbd> 5 s · <kbd>↑</kbd>/<kbd>↓</kbd> volume · <kbd>M</kbd> mute · <kbd>F</kbd> fullscreen · <kbd>L</kbd> loop. Hold <kbd>Alt</kbd> and scroll over a video to change its volume.</p>
+        </section>
+
+        <!-- Volume -->
+        <section id="volume" class="card" aria-labelledby="volumeTitle">
+          <h2 id="volumeTitle">Volume &amp; EQ</h2>
+          <label class="check"><input type="checkbox" data-setting="volume.rememberSite" /> Remember volume and EQ per site</label>
+          <p class="help">Above 100% or with EQ, Chrome needs a click on the Playwise icon before it can capture a tab, so the popup shows “Click to apply” on those sites.</p>
+          <label class="check"><input type="checkbox" data-setting="volume.altWheel" /> <kbd>Alt</kbd> + mouse wheel over a video changes its volume</label>
+          <div class="grid">
+            <label for="wheelStep">Wheel step (%)</label>
+            <input type="number" id="wheelStep" data-setting="volume.wheelStep" min="1" max="25" step="1" />
+          </div>
+          <h3>My EQ presets</h3>
+          <ul id="presetList" class="list"></ul>
+          <p id="noPresets" class="help">No saved presets yet. Save one from the popup’s equalizer.</p>
+        </section>
+
+        <!-- PiP -->
+        <section id="pip" class="card" aria-labelledby="pipTitle">
+          <h2 id="pipTitle">Picture-in-Picture</h2>
+          <div id="autoPipBlock">
+            <label class="check"><input type="checkbox" data-setting="pip.autoPip" /> Open Picture-in-Picture automatically when I switch tabs</label>
+            <label class="check"><input type="checkbox" data-setting="pip.closeOnReturn" /> Close it when I come back to the tab</label>
+            <p class="help">Chrome 134 or newer. Chrome only does this for a video that is playing with sound in the page itself (not inside a frame), and asks once per site (“Automatic picture-in-picture”, in the site’s settings).</p>
+          </div>
+          <p id="autoPipUnsupported" class="notice" hidden>Your browser doesn’t support automatic Picture-in-Picture (needs Chrome 134+ on desktop). <kbd>Alt</kbd>+<kbd>P</kbd>, the popup and the player bar button still work.</p>
+          <label class="check"><input type="checkbox" data-setting="pip.mediaSessionButtons" /> Add play, pause and ±10 s buttons to the PiP window on sites that don’t provide them</label>
+        </section>
+
+        <!-- Player bar -->
+        <section id="bar" class="card" aria-labelledby="barTitle">
+          <h2 id="barTitle">Player bar</h2>
+          <fieldset>
+            <legend>Instagram</legend>
+            <label class="check"><input type="checkbox" data-setting="bar.instagram.feed" /> Feed</label>
+            <label class="check"><input type="checkbox" data-setting="bar.instagram.reels" /> Reels</label>
+            <label class="check"><input type="checkbox" data-setting="bar.instagram.post" /> Posts</label>
+            <label class="check"><input type="checkbox" data-setting="bar.instagram.stories" /> Stories (they have their own progress bar, but seeking is handy)</label>
+          </fieldset>
+          <label class="check"><input type="checkbox" data-setting="bar.alwaysVisible" /> Always show the bar (otherwise on hover and while paused)</label>
+          <label class="check"><input type="checkbox" data-setting="bar.keepVolume" /> Keep my volume and unmute new videos</label>
+          <h3>Show the player bar on these sites</h3>
+          <div class="hostlist" id="barSites" data-list="bar.sites"></div>
+          <div class="suggest" id="barSuggest"></div>
+          <h3>Use the browser’s own controls on these sites</h3>
+          <p class="help">Turns on the native <code>controls</code> of every video instead of the Playwise bar.</p>
+          <div class="hostlist" id="nativeSites" data-list="bar.nativeControlsSites"></div>
+        </section>
+
+        <!-- Site rules -->
+        <section id="sites" class="card" aria-labelledby="sitesTitle">
+          <h2 id="sitesTitle">Site rules</h2>
+          <h3>Playwise is off on</h3>
+          <div class="hostlist" id="disabledSites" data-list="disabledSites"></div>
+          <h3>Saved site speeds</h3>
+          <table class="table"><tbody id="siteSpeeds"></tbody></table>
+          <p class="help" id="noSiteSpeeds">None yet.</p>
+          <form class="row gap" id="addSiteSpeed">
+            <input type="text" id="newSpeedHost" placeholder="example.com" aria-label="Site" />
+            <input type="number" id="newSpeedValue" min="0.1" max="16" step="0.05" value="1.5" aria-label="Speed" />
+            <button type="submit" class="btn">Add</button>
+          </form>
+          <h3>Saved channel speeds</h3>
+          <table class="table"><tbody id="channelSpeeds"></tbody></table>
+          <p class="help" id="noChannelSpeeds">None yet.</p>
+          <h3>Saved site volumes</h3>
+          <table class="table"><tbody id="siteVolumes"></tbody></table>
+          <p class="help" id="noSiteVolumes">None yet.</p>
+        </section>
+
+        <!-- Data -->
+        <section id="data" class="card" aria-labelledby="dataTitle">
+          <h2 id="dataTitle">Data</h2>
+          <p class="help">Everything stays in your browser. Export makes a JSON file you can import on another computer.</p>
+          <div class="row gap wrap">
+            <button type="button" id="exportBtn" class="btn">Export settings</button>
+            <label class="btn" for="importFile">Import settings</label>
+            <input type="file" id="importFile" accept="application/json,.json" class="sr-only" />
+            <button type="button" id="clearResume" class="btn subtle">Forget resume positions</button>
+            <button type="button" id="resetBtn" class="btn danger">Reset to defaults</button>
+          </div>
+          <p id="dataStatus" class="help" role="status"></p>
+        </section>
+
+        <!-- About -->
+        <section id="about" class="card" aria-labelledby="aboutTitle">
+          <h2 id="aboutTitle">About</h2>
+          <p><strong>Playwise</strong> <span id="version"></span> — speed, volume boost, equalizer, Picture-in-Picture and a player bar in one extension.</p>
+          <p><strong>Privacy:</strong> Playwise makes no network requests, has no analytics and no account. Your settings stay in Chrome storage (synced by Chrome if you use sync). Tab audio is processed on your computer and never recorded or sent anywhere.</p>
+          <h3>Default shortcuts</h3>
+          <ul class="plain cols">
+            <li><kbd>S</kbd> slower · <kbd>D</kbd> faster</li>
+            <li><kbd>R</kbd> reset to 1×</li>
+            <li><kbd>G</kbd> preferred speed (again: back)</li>
+            <li><kbd>Z</kbd> / <kbd>X</kbd> rewind / forward 10 s</li>
+            <li><kbd>,</kbd> / <kbd>.</kbd> frame step while paused</li>
+            <li><kbd>V</kbd> show / hide speed overlay</li>
+            <li><kbd>Alt</kbd>+<kbd>P</kbd> Picture-in-Picture</li>
+            <li><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd> tab volume</li>
+          </ul>
+        </section>
+      </main>
+    </div>
+
+    <dialog id="confirmDialog" aria-labelledby="confirmTitle">
+      <form method="dialog">
+        <h2 id="confirmTitle">Reset everything?</h2>
+        <p id="confirmText">All settings, saved speeds, volumes, presets and resume positions will be deleted.</p>
+        <div class="row gap end">
+          <button value="cancel" class="btn subtle">Cancel</button>
+          <button value="ok" class="btn danger">Reset</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script src="shared/messages.js"></script>
+    <script src="shared/storage.js"></script>
+    <script src="options.js"></script>
+  </body>
+</html>
