@@ -378,6 +378,7 @@
         return true;
       case 'mute':
         el.muted = !el.muted;
+        C.bar?.rememberSound(el);
         C.toast(el, el.muted ? 'Muted' : `Volume ${Math.round(el.volume * 100)}%`);
         return true;
       case 'snapshot':

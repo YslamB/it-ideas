@@ -47,7 +47,7 @@ Needs Chrome 116 or newer. Automatic PiP needs Chrome 134 or newer (see [Known l
 - Shows on hover and while paused, and hides 2 s after the mouse stops. An “always visible” option is available.
 - On Instagram the bar is minimal and always visible: play/pause, mute + volume and the seek bar. Speed, PiP, fullscreen and loop stay on the keyboard shortcuts.
 - Instagram surfaces each have their own switch: Feed, Reels, Posts, Stories (off by default). In the feed, only the video that is mostly in view gets an active bar.
-- “Keep my volume and unmute” re-applies your last volume when Instagram re-mutes a video (off by default).
+- “Keep my volume and unmute” re-applies your last volume when Instagram re-mutes a video (on by default).
 - Add other sites (X/Twitter, Facebook, TikTok, Threads, LinkedIn…) in the options. Or use the browser’s native controls on a site instead.
 
 ### Extras

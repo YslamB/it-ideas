@@ -571,6 +571,24 @@
     return storage.hostMatches(C.host, C.settings.bar.sites);
   }
 
+  // A sound change on a video right after a real click on it is the user
+  // using the site's own mute button. Anything else (Instagram muting the
+  // next reel on scroll) is the site and must not overwrite the user's choice.
+  // userActivation.isActive can't tell them apart: it stays true for seconds.
+  const USER_CLICK_MS = 800;
+  let lastPageClick = null; // { t, x, y } of the last trusted click outside our bar
+  C.on(window, 'click', (e) => {
+    if (!e.isTrusted || e.composedPath().some((n) => n.localName === 'playwise-ui')) return;
+    lastPageClick = { t: performance.now(), x: e.clientX, y: e.clientY };
+  }, { capture: true, passive: true });
+
+  function userClickedOn(video) {
+    const c = lastPageClick;
+    if (!c || performance.now() - c.t > USER_CLICK_MS) return false;
+    const r = video.getBoundingClientRect();
+    return c.x >= r.left && c.x <= r.right && c.y >= r.top && c.y <= r.bottom;
+  }
+
   const soundWired = new WeakSet();
 
   function evaluate(video) {
@@ -587,17 +605,36 @@
     if (want && !soundWired.has(video)) {
       soundWired.add(video);
       // "Keep my volume and unmute": Instagram re-mutes on scroll and on new videos.
+      const canKeep = () =>
+        C.active() && C.settings.bar.keepVolume && lastUser && bars.has(video) &&
+        // Unmuting without a past user gesture would make the browser pause the video.
+        navigator.userActivation?.hasBeenActive;
       const keep = () => {
-        if (!C.active() || !C.settings.bar.keepVolume || !lastUser || !bars.has(video)) return;
-        if (!navigator.userActivation?.hasBeenActive) return; // unmuting without it would pause the video
+        if (!canKeep()) return;
         if (video.muted !== lastUser.muted) video.muted = lastUser.muted;
         if (Math.abs(video.volume - lastUser.volume) > 0.01) video.volume = lastUser.volume;
       };
       video.addEventListener('play', keep);
       video.addEventListener('loadeddata', keep);
+      // Instagram can also re-mute a video after it started playing. Only
+      // `muted` is put back (volume belongs to Alt+wheel and the popup too),
+      // and a few times per second at most so we never fight the page in a loop.
+      let fixes = 0;
+      let fixesSince = 0;
       video.addEventListener('volumechange', () => {
-        // The user used the site's own mute button.
-        if (navigator.userActivation?.isActive && bars.has(video)) rememberUserSound(video);
+        if (!bars.has(video)) return;
+        if (userClickedOn(video)) {
+          rememberUserSound(video);
+          return;
+        }
+        if (!canKeep() || video.muted === lastUser.muted) return;
+        const now = performance.now();
+        if (now - fixesSince > 1000) {
+          fixes = 0;
+          fixesSince = now;
+        }
+        if (++fixes > 3) return;
+        video.muted = lastUser.muted;
       });
     }
   }
@@ -661,6 +698,10 @@
   };
 
   P.has = (video) => bars.has(video);
+  /** Remembers the sound the user just set on `video` (keys, Alt+wheel). */
+  P.rememberSound = (video) => {
+    if (bars.has(video)) rememberUserSound(video);
+  };
   P.refresh = (video) => bars.get(video)?.refreshAll();
 
   C.listen('activate', evaluateAll);

@@ -11,7 +11,7 @@
   'use strict';
   const PW = (globalThis.PW = globalThis.PW || {});
 
-  const SCHEMA_VERSION = 1;
+  const SCHEMA_VERSION = 2;
   const SYNC_KEY = 'settings';
 
   const LOCAL = Object.freeze({
@@ -100,7 +100,7 @@
       sites: [],
       nativeControlsSites: [],
       alwaysVisible: false,
-      keepVolume: false,
+      keepVolume: true,
     },
     badge: true,
     resume: false,
@@ -148,6 +148,9 @@
       input.speed = { ...(input.speed || {}), step: input.speedStep };
       delete input.speedStep;
     }
+    // Schema 2: "Keep my volume and unmute" became the default. Schema 1 saved
+    // the old default (off) with every settings change, so turn it on once.
+    if ((input.schema || 0) < 2 && isPlainObject(input.bar)) input.bar.keepVolume = true;
     const settings = mergeDefaults(DEFAULT_SETTINGS, input);
     settings.schema = SCHEMA_VERSION;
     settings.keys = sanitizeKeys(settings.keys);

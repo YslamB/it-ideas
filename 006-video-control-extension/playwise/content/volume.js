@@ -47,6 +47,7 @@
     const next = C.clamp(Math.round((el.volume + dir * step) * 100) / 100, 0, 1);
     el.volume = next;
     if (dir > 0 && el.muted) el.muted = false;
+    C.bar?.rememberSound(el);
     C.toast(el, `Volume ${Math.round(next * 100)}%`, 900);
   }
 
